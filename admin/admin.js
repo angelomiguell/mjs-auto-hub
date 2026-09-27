@@ -280,9 +280,9 @@ async function checkStorage(){
   try {
     const st = await api("/api/admin/status");
     if(!st.onVercel) return;
-    const missing = [!st.database && "<strong>Upstash for Redis</strong> (saves cars, test drives and messages)", !st.photos && "<strong>Blob</strong> (saves photos)"].filter(Boolean);
+    const missing = [!st.database && "<strong>Upstash Redis</strong> from the Vercel Marketplace (saves cars, test drives and messages)", !st.photos && "a <strong>public Blob store</strong> (saves photos)"].filter(Boolean);
     if(!missing.length) return;
-    $("storageWarn").innerHTML = `<strong>Storage not connected.</strong> Changes can’t be saved until you add ${missing.join(" and ")} to this project in Vercel (Storage tab), then redeploy.`;
+    $("storageWarn").innerHTML = `<strong>Storage not connected.</strong> Changes can’t be saved until you add ${missing.join(" and ")} to this project in Vercel, then redeploy. The README has step-by-step instructions.`;
     $("storageWarn").hidden = false;
   } catch(e){}
 }

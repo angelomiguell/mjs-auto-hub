@@ -243,7 +243,7 @@ adminApi.post("/photos", express.raw({ type: Object.keys(store.EXT), limit: "4mb
   try {
     const type = req.headers["content-type"];
     if (!store.EXT[type] || !Buffer.isBuffer(req.body) || !req.body.length) throw new InputError("Upload a JPEG, PNG or WebP photo");
-    if (process.env.VERCEL && !store.useBlob) throw new InputError("Photo storage isn't connected yet. In Vercel, add Blob storage to this project and redeploy");
+    if (process.env.VERCEL && !store.useBlob) throw new InputError("Photo storage isn't connected yet. In Vercel, connect a public Blob store to this project and redeploy");
     res.status(201).json({ path: await store.savePhoto(req.body, type) });
   } catch (err) { next(err); }
 });

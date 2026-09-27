@@ -12,18 +12,29 @@ const DATA = path.join(__dirname, "data");
 const PHOTO_DIR = path.join(__dirname, "public", "cars");
 
 // Vercel's Upstash integration sets KV_REST_API_*; a database made on upstash.com uses UPSTASH_REDIS_REST_*.
-const REDIS_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || "";
-const REDIS_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || "";
+// Vercel lets you add a custom prefix when connecting (e.g. STORAGE_KV_REST_API_URL), so match on the ending.
+function envEnding(...endings){
+  for (const end of endings){
+    if (process.env[end]) return process.env[end];
+    const key = Object.keys(process.env).find(k => k.endsWith("_" + end) && !k.includes("READ_ONLY"));
+    if (key) return process.env[key];
+  }
+  return "";
+}
+const REDIS_URL = envEnding("KV_REST_API_URL", "UPSTASH_REDIS_REST_URL");
+const REDIS_TOKEN = envEnding("KV_REST_API_TOKEN", "UPSTASH_REDIS_REST_TOKEN");
+// Vercel Blob: connected projects get BLOB_STORE_ID (and sign in automatically); older setups use a read-write token.
 const BLOB_TOKEN = process.env.BLOB_READ_WRITE_TOKEN || "";
+const blobAuth = () => BLOB_TOKEN ? { token: BLOB_TOKEN } : {};
 const useRedis = !!(REDIS_URL && REDIS_TOKEN);
-const useBlob = !!BLOB_TOKEN;
+const useBlob = !!(BLOB_TOKEN || process.env.BLOB_STORE_ID);
 const KEY = name => `mj:${name}`;   // e.g. mj:cars, mj:leads, mj:messages
 
 // On Vercel the data folder is read-only, so saving needs Redis connected.
 function needsDatabase(){
   if (process.env.VERCEL && !useRedis) {
     throw Object.assign(new Error("No database connected"), {
-      userMessage: "The database isn't connected yet. In Vercel, add Upstash for Redis to this project and redeploy",
+      userMessage: "The database isn't connected yet. In Vercel, connect Upstash Redis (from the Marketplace) to this project and redeploy",
     });
   }
 }
@@ -102,7 +113,7 @@ async function savePhoto(buffer, contentType){
   const name = `${Date.now().toString(36)}-${crypto.randomBytes(4).toString("hex")}.${EXT[contentType]}`;
   if (useBlob){
     const { put } = require("@vercel/blob");
-    const blob = await put(`cars/${name}`, buffer, { access: "public", contentType, token: BLOB_TOKEN, addRandomSuffix: false });
+    const blob = await put(`cars/${name}`, buffer, { access: "public", contentType, addRandomSuffix: false, ...blobAuth() });
     return blob.url;
   }
   await fs.mkdir(PHOTO_DIR, { recursive: true });
@@ -113,7 +124,7 @@ async function deletePhotos(paths){
   const blobs = paths.filter(p => BLOB_PHOTO.test(p));
   if (blobs.length && useBlob){
     const { del } = require("@vercel/blob");
-    await del(blobs, { token: BLOB_TOKEN }).catch(err => console.error("Couldn't delete photos:", err.message));
+    await del(blobs, blobAuth()).catch(err => console.error("Couldn't delete photos:", err.message));
   }
   // Local photos can only be removed when running on your own computer
   if (!process.env.VERCEL){

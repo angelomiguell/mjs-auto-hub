@@ -65,10 +65,11 @@ Vercel can't save files, so the live site keeps its data in online storage:
 | Photos uploaded in admin | Vercel Blob | `public/cars/` |
 
 1. Push the project to GitHub and import it in Vercel (framework preset **Other**, no build command). `vercel.json` sets everything else up.
-2. In the Vercel project, open **Storage** and add **Upstash for Redis** (from the Marketplace) and **Blob**. Connect both to this project.
-3. In **Settings → Environment Variables**, add `ADMIN_PASSWORD` with a long password.
-4. **Redeploy** (Deployments → ⋯ → Redeploy) so the new settings are picked up.
-5. Open `https://<your-site>.vercel.app/admin`, type any username and your password.
+2. **Redis:** open the [Upstash integration in the Vercel Marketplace](https://vercel.com/marketplace/upstash) → **Install** → create a Redis database (free plan, region Sydney is closest to NZ) → connect it to this project. Any variable prefix is fine.
+3. **Blob:** in your Vercel dashboard open **Storage** (top menu or left sidebar of your team) → **Create** → **Blob**. Choose **Public** access (it can't be changed later) and a nearby region. Then in the store's **Projects** tab choose **Connect to Project** and pick this project.
+4. In the project's **Settings → Environment Variables**, add `ADMIN_PASSWORD` with a long password.
+5. **Redeploy** (Deployments → ⋯ → Redeploy) so the new settings are picked up.
+6. Open `https://<your-site>.vercel.app/admin`, type any username and your password.
 
 On the first visit the database is filled from `data/cars.json`. After that, the admin area is the place to change cars; editing `data/cars.json` no longer changes the live site.
 
