@@ -1,3 +1,4 @@
+[hidden]{display:none!important}
 /* Admin area. Builds on the site's tokens and components in /styles.css. */
 body{padding-bottom:40px}
 .muted{color:var(--muted)}
@@ -36,7 +37,6 @@ body{padding-bottom:40px}
   .car-row{grid-template-columns:84px 1fr;gap:10px 12px}
   .car-row .thumb{width:84px}
   .car-row .price{grid-column:2}
-  .car-row .btn{grid-column:1/-1}
 }
 
 /* Editor */
@@ -124,3 +124,6 @@ body{padding-bottom:40px}
   .del-zone{width:100%;justify-content:center}
   .photos{grid-template-columns:repeat(2,1fr)}
 }
+
+.row-actions{display:flex;gap:8px}
+@media (max-width:700px){.row-actions{grid-column:1/-1}.row-actions .btn{flex:1}}

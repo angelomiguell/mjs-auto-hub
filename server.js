@@ -16,6 +16,48 @@ app.disable("x-powered-by");
 // Public forms get a small JSON limit; the admin API sets its own.
 const smallJson = express.json({ limit: "10kb" });
 app.use((req, res, next) => req.path.startsWith("/api/admin/") ? next() : smallJson(req, res, next));
+// Each car's own page, e.g. /car/MJ1044-2018-toyota-hilux-sr5 (the words after the id are optional).
+// The title, description and photo are filled in here so links shared on Facebook show the right car.
+const attr = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+app.get(/^\/car\/([A-Za-z0-9]+)(?:-[A-Za-z0-9-]*)?\/?$/, async (req, res, next) => {
+  try {
+    const [template, cars] = await Promise.all([
+      fs.readFile(path.join(__dirname, "public", "car.html"), "utf8"),
+      readJson(CARS_FILE, []),
+    ]);
+    const car = cars.find(c => c.id === req.params[0] && !c.hidden);
+    const origin = `${req.protocol}://${req.get("host")}`;
+    let title = "Car not available · MJ's Auto Hub";
+    let desc = "This car has sold or is no longer listed. See what's in stock now at MJ's Auto Hub, Avondale, Auckland.";
+    let extra = '<meta name="robots" content="noindex">';
+    if (car) {
+      const name = `${car.year} ${car.make} ${car.model} ${car.trim || ""}`.trim();
+      const price = "$" + Number(car.price).toLocaleString("en-NZ");
+      title = `${name} · ${price} · MJ's Auto Hub`;
+      desc = [`${name} for ${price}`, `${Number(car.km).toLocaleString("en-NZ")} km`, car.engine, car.trans, car.origin].filter(Boolean).join(", ") + ". Inspected, PPSR checked, current WOF and rego. MJ's Auto Hub, Avondale, Auckland.";
+      const photo = (car.photos || [])[0];
+      const ld = {
+        "@context": "https://schema.org", "@type": "Car", name, brand: car.make, model: car.model,
+        vehicleModelDate: String(car.year), bodyType: car.body, color: car.colorName || undefined,
+        mileageFromOdometer: { "@type": "QuantitativeValue", value: car.km, unitCode: "KMT" },
+        image: photo ? origin + photo : undefined, description: car.note || undefined,
+        offers: { "@type": "Offer", price: car.price, priceCurrency: "NZD", availability: "https://schema.org/InStock",
+          seller: { "@type": "AutoDealer", name: "MJ's Auto Hub", telephone: "+64 22 529 4271" } },
+      };
+      extra = (photo ? `<meta property="og:image" content="${attr(origin + photo)}">\n` : "") +
+        `<meta property="og:url" content="${attr(origin + req.path)}">\n` +
+        `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>`;
+    }
+    res.status(car ? 200 : 404).type("html").send(template
+      .replaceAll("__TITLE__", attr(title))
+      .replaceAll("__DESC__", attr(desc))
+      .replace("__OG_EXTRA__", extra));
+  } catch (err) { next(err); }
+});
+
+// car.html is only a template for the route above.
+app.get(["/car", "/car/", "/car.html"], (req, res) => res.redirect(301, "/cars"));
+
 // The stock page shares its name with the public/cars photo folder, so route it explicitly.
 app.get(["/cars", "/cars/"], (req, res) => res.sendFile(path.join(__dirname, "public", "cars.html")));
 app.use(express.static(path.join(__dirname, "public"), { extensions: ["html"] }));

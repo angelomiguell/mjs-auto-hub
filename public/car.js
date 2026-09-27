@@ -1,0 +1,175 @@
+// Car page: /car/MJ1044-2018-toyota-hilux-sr5
+const carId = decodeURIComponent((location.pathname.match(/^\/car\/([A-Za-z0-9]+)/) || [])[1] || "");
+let car = null;
+
+// Saved cars (shared with the stock page, kept in this browser only)
+function getSaved(){ try { return new Set(JSON.parse(localStorage.getItem("mj-saved") || "[]")); } catch(e){ return new Set(); } }
+function setSaved(set){ try { localStorage.setItem("mj-saved", JSON.stringify([...set])); } catch(e){} }
+
+// ---------- Gallery ----------
+let pics = [], at = 0;
+function showPhoto(i){
+  if(!pics.length) return;
+  at = (i + pics.length) % pics.length;
+  const alt = `${car.colorName || ""} ${car.year} ${car.make} ${car.model}, photo ${at + 1} of ${pics.length}`.trim();
+  $("gSlide").innerHTML = `<img src="${esc(pics[at])}" alt="${esc(alt)}">`;
+  $("gCount").textContent = `${at + 1} / ${pics.length}`;
+  $("gThumbs").querySelectorAll("button").forEach((b, j)=>{
+    b.setAttribute("aria-current", j === at);
+    if(j === at) b.scrollIntoView({block:"nearest", inline:"nearest"});
+  });
+  // Warm up the next photo so arrowing through feels instant
+  if(pics.length > 1){ const n = new Image(); n.src = pics[(at + 1) % pics.length]; }
+}
+function drawGallery(){
+  pics = photos(car);
+  const many = pics.length > 1;
+  $("gallery").classList.toggle("single", !many);
+  $("gPrev").hidden = $("gNext").hidden = $("gCount").hidden = !many;
+  $("gThumbs").hidden = !many;
+  if(!pics.length){ $("gSlide").innerHTML = `<div class="g-drawing">${carSVG(car)}<p>Photos coming soon</p></div>`; return; }
+  $("gThumbs").innerHTML = pics.map((src, i)=>`<button type="button" data-i="${i}" aria-label="Photo ${i + 1}"><img src="${esc(src)}" alt="" loading="lazy"></button>`).join("");
+  showPhoto(0);
+}
+$("gPrev").addEventListener("click", ()=>showPhoto(at - 1));
+$("gNext").addEventListener("click", ()=>showPhoto(at + 1));
+$("gThumbs").addEventListener("click", e=>{ const b = e.target.closest("[data-i]"); if(b) showPhoto(+b.dataset.i); });
+$("gStage").addEventListener("keydown", e=>{
+  if(e.key === "ArrowLeft"){ e.preventDefault(); showPhoto(at - 1); }
+  if(e.key === "ArrowRight"){ e.preventDefault(); showPhoto(at + 1); }
+});
+// Swipe on phones
+let touchX = null;
+$("gStage").addEventListener("touchstart", e=>{ touchX = e.touches[0].clientX; }, {passive:true});
+$("gStage").addEventListener("touchend", e=>{
+  if(touchX === null) return;
+  const dx = e.changedTouches[0].clientX - touchX; touchX = null;
+  if(Math.abs(dx) > 40) showPhoto(at + (dx < 0 ? 1 : -1));
+}, {passive:true});
+
+// ---------- Toolbar ----------
+$("cpShare").addEventListener("click", async ()=>{
+  const url = location.origin + carUrl(car);
+  const title = `${car.year} ${car.make} ${car.model} · ${fmt(car.price)} at MJ’s Auto Hub`;
+  const label = $("cpShare").querySelector("span");
+  if(navigator.share){ try { await navigator.share({title, url}); } catch(e){} return; }
+  try { await navigator.clipboard.writeText(url); label.textContent = "Link copied"; }
+  catch(e){ prompt("Copy this link:", url); }
+  setTimeout(()=>label.textContent = "Share", 1800);
+});
+function drawSave(){
+  const on = getSaved().has(car.id);
+  $("cpSave").setAttribute("aria-pressed", on);
+  $("cpSave").querySelector("span").textContent = on ? "Saved" : "Save";
+}
+$("cpSave").addEventListener("click", ()=>{
+  const s = getSaved(); s.has(car.id) ? s.delete(car.id) : s.add(car.id); setSaved(s); drawSave();
+});
+$("cpPrint").addEventListener("click", ()=>window.print());
+
+// "Ask about finance for this car" picks the Finance topic in the question form
+document.addEventListener("click", e=>{
+  const a = e.target.closest("[data-topic]"); if(a) $("aTopic").value = a.dataset.topic;
+});
+
+// ---------- Forms ----------
+const bad = (id, ok) => { $(id).setAttribute("aria-invalid", !ok); $(id + "Err").hidden = ok; return ok; };
+const isPhone = v => v.replace(/\D/g, "").length >= 7;
+const isEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+function result(id, ok, html){
+  $(id).innerHTML = `<div class="confirm" role="${ok ? "status" : "alert"}"${ok ? "" : ' style="border-color:var(--red-hi);background:rgba(211,48,47,.08)"'}>${html}</div>`;
+}
+async function post(url, body){
+  const res = await fetch(url, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)});
+  const data = await res.json().catch(()=>({}));
+  if(!res.ok) throw new Error(data.error || "Something went wrong");
+}
+async function sending(form, fn){
+  const btn = form.querySelector("button[type=submit]"), label = btn.textContent;
+  btn.disabled = true; btn.textContent = "Sending…";
+  try { await fn(); } finally { btn.disabled = false; btn.textContent = label; }
+}
+try { $("bDate").min = new Date().toISOString().slice(0, 10); } catch(e){}
+[["bName", v=>v.trim().length > 0], ["bPhone", isPhone], ["aName", v=>v.trim().length > 0], ["aPhone", v=>isPhone(v) || isEmail(v.trim())], ["aMsg", v=>v.trim().length > 0]]
+  .forEach(([id, test])=>{
+    $(id).addEventListener("blur", ()=>{ if($(id).value.trim()) bad(id, test($(id).value)); });
+    $(id).addEventListener("input", ()=>{ if($(id).getAttribute("aria-invalid") === "true") bad(id, test($(id).value)); });
+  });
+
+$("book").addEventListener("submit", e=>{
+  e.preventDefault();
+  const name = $("bName").value.trim(), phone = $("bPhone").value.trim();
+  const ok = [bad("bName", !!name), bad("bPhone", isPhone(phone))];
+  if(ok.includes(false)){ $(ok[0] ? "bPhone" : "bName").focus(); return; }
+  const day = $("bDate").value ? new Date($("bDate").value + "T12:00").toLocaleDateString("en-NZ", {weekday:"long", month:"short", day:"numeric"}) : "a day that suits you";
+  sending(e.target, async ()=>{
+    try {
+      await post("/api/leads", {name, phone, carId: car.id, date: $("bDate").value, time: $("bTime").value, message: $("bMsg").value.trim()});
+      result("bResult", true, `<strong>Thanks, ${esc(name.split(" ")[0])}. Your request has been sent.</strong> ${esc(`${car.year} ${car.make} ${car.model}`)} on ${esc(day)}, ${esc($("bTime").value.toLowerCase())}. We’ll call you on ${esc(phone)} to confirm.`);
+      e.target.reset();
+    } catch(err){ result("bResult", false, `<strong>Your request didn’t go through.</strong> ${esc(err.message)}. Try again, or call or text 022 529 4271.`); }
+  });
+});
+
+$("ask").addEventListener("submit", e=>{
+  e.preventDefault();
+  const name = $("aName").value.trim(), contact = $("aPhone").value.trim(), msg = $("aMsg").value.trim();
+  const email = isEmail(contact);
+  const ok = [bad("aName", !!name), bad("aPhone", email || isPhone(contact)), bad("aMsg", !!msg)];
+  if(ok.includes(false)){ $(["aName","aPhone","aMsg"][ok.indexOf(false)]).focus(); return; }
+  sending(e.target, async ()=>{
+    try {
+      await post("/api/messages", {name, phone: email ? "" : contact, email: email ? contact : "", method: email ? "Email" : "Call", topic: $("aTopic").value, carId: car.id, message: msg});
+      result("aResult", true, `<strong>Thanks, ${esc(name.split(" ")[0])}. Your question has been sent.</strong> We’ll reply ${email ? "by email" : "by phone"} to ${esc(contact)}.`);
+      e.target.reset();
+    } catch(err){ result("aResult", false, `<strong>Your question didn’t send.</strong> ${esc(err.message)}. Try again, or call or text 022 529 4271.`); }
+  });
+});
+
+// ---------- Page ----------
+function showMissing(){
+  $("carPage").hidden = true;
+  $("carMissing").hidden = false;
+  document.title = "Car not available · MJ's Auto Hub";
+}
+
+async function init(){
+  let cars;
+  try { cars = await getCars(); }
+  catch(e){ $("cpTitle").textContent = "We couldn’t load this car. Refresh the page, or call 022 529 4271."; return; }
+  car = cars.find(c=>c.id === carId);
+  if(!car) return showMissing();
+
+  // Keep the address tidy if someone arrived with an old or shortened link
+  if(location.pathname !== carUrl(car)) history.replaceState(null, "", carUrl(car) + location.search + location.hash);
+
+  const name = `${car.year} ${car.make} ${car.model} ${car.trim || ""}`.trim();
+  document.title = `${name} · ${fmt(car.price)} · MJ's Auto Hub`;
+  $("cpCrumb").textContent = name;
+  $("cpEyebrow").textContent = [car.year, bodyLabel(car.body), car.origin, car.tag].filter(Boolean).join(" · ");
+  $("cpTitle").textContent = name;
+  $("cpPrice").textContent = fmt(car.price);
+  $("cpWeekly").textContent = `or about ${fmt(weekly(monthly(car.price)))}/wk*`;
+  $("cpStock").textContent = car.id;
+  $("cpNote").textContent = car.note || "Ask us about this car’s history, service records and extras.";
+
+  const rows = [["Engine", car.engine], ["Body", bodyLabel(car.body)], ["Odometer", kms(car.km)], ["Ext colour", car.colorName],
+    ["Transmission", car.trans], ["Drivetrain", car.drive], ["Fuel economy", car.econ], ["Origin", car.origin], ["Previous owners", car.owners]]
+    .filter(r=>r[1] !== "" && r[1] != null);
+  $("cpSpecs").innerHTML = rows.map(([k, v])=>`<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join("");
+
+  drawGallery();
+  drawSave();
+  initCalc(car.price);
+  $("carPage").removeAttribute("aria-busy");
+
+  // Similar cars: same body style first, then closest in price
+  const others = cars.filter(c=>c.id !== car.id)
+    .sort((a, b)=>(a.body !== car.body) - (b.body !== car.body) || Math.abs(a.price - car.price) - Math.abs(b.price - car.price))
+    .slice(0, 3);
+  if(others.length){
+    $("similar").innerHTML = others.map(c=>carCard(c)).join("");
+    $("similarWrap").hidden = false;
+  }
+}
+init();

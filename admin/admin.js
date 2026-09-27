@@ -66,7 +66,10 @@ function renderCars(){
           ${c.tag?`<span class="pill">${esc(c.tag)}</span>`:""}</div>
       </div>
       <span class="price">${money(c.price)}</span>
-      <button type="button" class="btn ghost" data-edit="${esc(c.id)}">Edit</button>
+      <div class="row-actions">
+        ${c.hidden ? "" : `<a class="btn ghost" href="/car/${encodeURIComponent(c.id)}" target="_blank" rel="noopener">View</a>`}
+        <button type="button" class="btn ghost" data-edit="${esc(c.id)}">Edit</button>
+      </div>
     </div>`;
   }).join("") : `<div class="empty-box">No cars match “${esc(q)}”.</div>`);
 }

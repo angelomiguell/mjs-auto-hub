@@ -5,7 +5,7 @@
   const h = location.hash;
   const map = {"#inventory":"/cars", "#finance":"/finance", "#why":"/why", "#visit":"/contact#book"};
   if(map[h]) location.replace(map[h]);
-  else if(/^#car-/.test(h)) location.replace("/cars" + h);
+  else if(/^#car-/.test(h)) location.replace("/cars" + h);   // the stock page forwards it to the car's own page
 })();
 
 async function init(){

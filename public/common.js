@@ -51,6 +51,10 @@ function carSVG(c){
   </svg>`;
 }
 
+// Each car has its own page: /car/MJ1044-2018-toyota-hilux-sr5
+const carSlug = c => `${c.year} ${c.make} ${c.model} ${c.trim || ""}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const carUrl = c => `/car/${encodeURIComponent(c.id)}-${carSlug(c)}`;
+
 const HEART = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.4C.9 8.2 3.3 4.5 7 4.5c2.1 0 3.6 1.2 5 3 1.4-1.8 2.9-3 5-3 3.7 0 6.1 3.7 4.6 7.1C19.5 16.4 12 21 12 21z"/></svg>`;
 const bodyLabel = v => (BODY_TYPES.find(b=>b.value===v) || {label:v}).label;
 
@@ -65,7 +69,7 @@ function carCard(c, {href, heart = false, isSaved = false} = {}){
       ${pics.length ? `<img src="${esc(pics[0])}" alt="${esc(`${c.colorName} ${c.year} ${c.make} ${c.model}`)}" loading="lazy" decoding="async">${pics.length > 1 ? `<span class="photo-count">${pics.length} photos</span>` : ""}` : carSVG(c)}
     </div>
     <div class="card-body">
-      <h3><small>${esc(c.year)} · ${esc(bodyLabel(c.body))}</small><a class="card-link" href="${esc(href || "/cars#car-" + c.id)}">${esc(`${c.make} ${c.model} ${c.trim || ""}`)}</a></h3>
+      <h3><small>${esc(c.year)} · ${esc(bodyLabel(c.body))}</small><a class="card-link" href="${esc(href || carUrl(c))}">${esc(`${c.make} ${c.model} ${c.trim || ""}`)}</a></h3>
       <div class="specs"><span>${kms(c.km)}</span>${c.drive ? `<span>${esc(c.drive)}</span>` : ""}${c.trans ? `<span>${esc(c.trans)}</span>` : ""}</div>
       <div class="price-row"><span class="price">${fmt(c.price)}</span><span class="monthly">≈ ${fmt(weekly(monthly(c.price)))}/wk</span></div>
     </div>
@@ -122,3 +126,26 @@ window.addEventListener("load", ()=>{
   list.addEventListener("click", e=>{ if(e.target.closest("a")) set(false); });
   document.addEventListener("keydown", e=>{ if(e.key==="Escape") set(false); });
 })();
+
+// Payment calculator (Finance page and each car page). Needs the #calc form markup.
+function initCalc(startPrice){
+  if(!$("calc")) return;
+  const calc = () => {
+    const p = +$("cPrice").value, d = Math.min(+$("cDown").value, p), apr = Math.max(+$("cApr").value || 0, 0), t = +$("cTerm").value;
+    const m = monthly(p, d, apr, t);
+    $("cPriceV").textContent = fmt(p);
+    $("cDownV").textContent = fmt(d);
+    $("cOut").textContent = fmt(weekly(m));
+    $("cMonth").textContent = `${fmt(m)} per month`;
+    $("cFine").textContent = `Financing ${fmt(p - d)} over ${t} months. Total interest ≈ ${fmt(m * t - (p - d))}.`;
+  };
+  if(startPrice > 0){
+    const r = $("cPrice");
+    if(startPrice > +r.max) r.max = Math.ceil(startPrice / 1000) * 1000;
+    r.step = 10;   // keep $38,990 as $38,990 rather than rounding to $39,000
+    r.value = startPrice;
+  }
+  $("calc").addEventListener("input", calc);
+  $("calc").addEventListener("submit", e=>e.preventDefault());
+  calc();
+}

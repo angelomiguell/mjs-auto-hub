@@ -17,6 +17,7 @@ Then open http://localhost:3000.
 |---|---|---|
 | `/` | Home: search, body types, highlighted cars, finance | `public/index.html`, `public/home.js` |
 | `/cars` | Our stock, with filters (e.g. `/cars?body=SUV&max=20000`) | `public/cars.html`, `public/cars.js` |
+| `/car/MJ1044-…` | One car: photos, specs, finance calculator, book a test drive, ask a question, similar cars | `public/car.html` (template filled in by `server.js`), `public/car.js` |
 | `/finance` | Finance and payment calculator (`/finance?price=16990`) | `public/finance.html`, `public/finance.js` |
 | `/why` | Why MJ’s | `public/why.html` |
 | `/contact` | Contact, **book a test drive** (`#book`) and messages (`#message`) | `public/contact.html`, `public/contact.js` |

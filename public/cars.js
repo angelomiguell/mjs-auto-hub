@@ -1,4 +1,4 @@
-// Stock page: filters, car cards, car details window, saved cars.
+// Stock page: filters, car cards, saved cars. Each car opens its own page (car.html).
 let CARS = [];
 
 // Saved cars (kept in this browser only)
@@ -48,7 +48,7 @@ function render(){
   $("clearFilters").hidden = !active;
   $("grid").removeAttribute("aria-busy");
   $("grid").innerHTML = list.length
-    ? list.map(c=>carCard(c, {href:"#car-" + c.id, heart:true, isSaved:saved.has(c.id)})).join("")
+    ? list.map(c=>carCard(c, {heart:true, isSaved:saved.has(c.id)})).join("")
     : `<div class="empty" style="grid-column:1/-1"><strong style="color:var(--chalk);font-size:17px">Nothing in stock matches that yet.</strong><br>New cars arrive every week. Widen your budget or kms, or tell us what you’re after and we’ll look out for it.<div class="cta"><button type="button" class="btn ghost" data-clear>Clear filters</button><a class="btn" href="/contact?topic=Buying%20a%20car#message">Ask us to find one</a></div></div>`;
 }
 function clearFilters(){
@@ -62,57 +62,8 @@ $("grid").addEventListener("click", e=>{
   if(sv) toggleSave(sv.dataset.save);
 });
 
-// Car details window
-let current = null;
-function openCar(id){
-  const c = CARS.find(x=>x.id===id); if(!c) return;
-  current = c;
-  const pics = photos(c);
-  const show = i => {
-    $("mStage").innerHTML = `<img src="${esc(pics[i])}" alt="${esc(`${c.colorName} ${c.year} ${c.make} ${c.model}, photo ${i+1} of ${pics.length}`)}">`;
-    $("mThumbs").querySelectorAll("button").forEach((b,j)=>b.setAttribute("aria-current", j===i));
-  };
-  $("mThumbs").hidden = pics.length < 2;
-  $("mThumbs").innerHTML = pics.length > 1 ? pics.map((src,i)=>`<button type="button" data-photo="${i}" aria-label="Photo ${i+1}"><img src="${esc(src)}" alt="" loading="lazy"></button>`).join("") : "";
-  $("mThumbs").onclick = e=>{ const b = e.target.closest("[data-photo]"); if(b) show(+b.dataset.photo); };
-  if(pics.length) show(0); else $("mStage").innerHTML = carSVG(c);
-  $("mEyebrow").textContent = `Stock #${c.id}`;
-  $("mTitle").textContent = `${c.year} ${c.make} ${c.model} ${c.trim || ""}`;
-  $("mPrice").textContent = fmt(c.price);
-  $("mMonthly").textContent = `≈ ${fmt(weekly(monthly(c.price)))}/wk · 10% deposit, 60 months, 12.9%`;
-  const rows = [["Kms",kms(c.km)],["Body style",bodyLabel(c.body)],["Exterior",c.colorName],["Engine",c.engine],["Transmission",c.trans],["Drivetrain",c.drive],["Fuel economy",c.econ],["Origin",c.origin],["Previous owners",c.owners]].filter(r=>r[1]!=="" && r[1]!=null);
-  $("mSpecs").innerHTML = rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join("");
-  $("mNote").textContent = c.note || "";
-  $("mStock").textContent = c.id;
-  $("mBook").href = "/contact?car=" + encodeURIComponent(c.id) + "#book";
-  $("mAsk").href = "/contact?car=" + encodeURIComponent(c.id) + "#message";
-  $("mFinance").href = "/finance?price=" + encodeURIComponent(c.price) + "#calculator";
-  $("mSave").textContent = saved.has(c.id) ? "Saved ✓" : "Save";
-  if(!$("carModal").open) $("carModal").showModal();
-}
-
-// Each car has its own link (#car-MJ1041). Opening one adds a history entry, so Back closes it.
-history.scrollRestoration = "manual";
+// Old links to the pop-up window (/cars#car-MJ1044) now go to the car's own page.
 const carFromHash = () => (location.hash.match(/^#car-(.+)$/) || [])[1];
-let pushedCar = false;
-window.addEventListener("hashchange", ()=>{
-  const id = carFromHash();
-  if(id && CARS.some(c=>c.id===id)){ pushedCar = true; openCar(id); }
-  else if(!id && $("carModal").open) $("carModal").close();
-});
-$("carModal").addEventListener("close", ()=>{
-  if(!carFromHash()) return;
-  if(pushedCar){ pushedCar = false; history.back(); }
-  else history.replaceState(null, "", location.pathname + location.search);
-});
-$("mShare").addEventListener("click", async ()=>{
-  const url = location.origin + "/cars#car-" + current.id;
-  const title = `${current.year} ${current.make} ${current.model} · ${fmt(current.price)} at MJ’s Auto Hub`;
-  const done = t => { $("mShare").textContent = t; setTimeout(()=>$("mShare").textContent = "Share", 1800); };
-  if(navigator.share){ try { await navigator.share({title, url}); } catch(e){} return; }
-  try { await navigator.clipboard.writeText(url); done("Link copied"); } catch(e){ prompt("Copy this link:", url); }
-});
-$("mSave").addEventListener("click", ()=>{ toggleSave(current.id); $("mSave").textContent = saved.has(current.id) ? "Saved ✓" : "Save"; });
 document.querySelectorAll("dialog").forEach(d=>{
   d.addEventListener("click", e=>{ if(e.target===d || e.target.closest("[data-close]")) d.close(); });
 });
@@ -121,7 +72,7 @@ document.querySelectorAll("dialog").forEach(d=>{
 $("savedBtn").addEventListener("click", ()=>{
   const list = CARS.filter(c=>saved.has(c.id));
   $("savedList").innerHTML = list.length
-    ? list.map(c=>`<a class="drawer-item" href="#car-${esc(c.id)}"><span>${esc(`${c.year} ${c.make} ${c.model} ${c.trim || ""}`)}<br><small style="color:var(--muted)">${kms(c.km)} · #${esc(c.id)}</small></span><strong>${fmt(c.price)}</strong></a>`).join("")
+    ? list.map(c=>`<a class="drawer-item" href="${esc(carUrl(c))}"><span>${esc(`${c.year} ${c.make} ${c.model} ${c.trim || ""}`)}<br><small style="color:var(--muted)">${kms(c.km)} · #${esc(c.id)}</small></span><strong>${fmt(c.price)}</strong></a>`).join("")
     : `<p style="color:var(--muted);margin:0">Tap the heart on any car to keep it here for later.</p>`;
   $("savedModal").showModal();
 });
@@ -146,7 +97,8 @@ async function init(){
   drawChips();
   render();
   const id = carFromHash();
-  if(id && CARS.some(c=>c.id===id)) openCar(id);
+  const car = id && CARS.find(c=>c.id===id);
+  if(car) location.replace(carUrl(car));
 }
 
 updateSaved();
