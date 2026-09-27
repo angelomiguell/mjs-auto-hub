@@ -61,6 +61,8 @@ app.get(/^\/car\/([A-Za-z0-9]+)(?:-[A-Za-z0-9-]*)?\/?$/, async (req, res, next) 
 // Old address for the template; the page itself lives at /car/<id>.
 app.get(["/car", "/car/", "/car.html"], (req, res) => res.redirect(301, "/cars"));
 
+// Pages, styles and photos in public/. On Vercel these are served directly by Vercel
+// (vercel.json "cleanUrls" turns /finance into finance.html); express.static is only used on your computer.
 // The stock page shares its name with the public/cars photo folder, so route it explicitly.
 app.get(["/cars", "/cars/"], (req, res) => res.sendFile(path.join(__dirname, "public", "cars.html")));
 app.use(express.static(path.join(__dirname, "public"), { extensions: ["html"] }));
@@ -261,7 +263,20 @@ adminApi.get("/status", (req, res) => {
 });
 
 app.use("/api/admin", requireAdmin, adminApi);
-app.use("/admin", requireAdmin, express.static(path.join(__dirname, "admin")));
+// Admin page files are sent by the app (behind the password), not from public/, so they stay private.
+// Written out one by one so Vercel knows to include them.
+const adminFiles = {
+  "/": path.join(__dirname, "admin", "index.html"),
+  "/admin.js": path.join(__dirname, "admin", "admin.js"),
+  "/admin.css": path.join(__dirname, "admin", "admin.css"),
+};
+app.get(["/admin", "/admin/admin.js", "/admin/admin.css"], requireAdmin, (req, res) => {
+  const url = req.originalUrl.split("?")[0];
+  // The page links admin.js and admin.css relative to /admin/, so make sure the address ends in a slash
+  if (url === "/admin") return res.redirect(301, "/admin/");
+  const file = url === "/admin/" ? "/" : url.slice("/admin".length);
+  res.set("Cache-Control", "no-store").sendFile(adminFiles[file]);
+});
 
 app.use((err, req, res, next) => {
   if (err instanceof InputError) return res.status(400).json({ error: err.message });

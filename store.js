@@ -70,8 +70,8 @@ async function getCars(){
   if (!useRedis) return readFile("cars", []);
   const raw = await redis("GET", KEY("cars"));
   if (raw) return JSON.parse(raw);
-  // First run on Vercel: start from the cars in data/cars.json
-  const seed = await readFile("cars", []);
+  // First run on Vercel: start from the cars in data/cars.json (required so Vercel includes the file)
+  const seed = require("./data/cars.json");
   await redis("SET", KEY("cars"), JSON.stringify(seed), "NX");
   return JSON.parse(await redis("GET", KEY("cars")));
 }
@@ -134,7 +134,8 @@ async function deletePhotos(paths){
   }
 }
 
-// Site settings (hours etc.) are part of the code, edited in data/site.json
-const getSite = () => readFile("site", {});
+// Site settings (hours etc.) are part of the code, edited in data/site.json.
+// On Vercel it's loaded with require so the file is included; on your computer it's re-read so edits show straight away.
+const getSite = async () => process.env.VERCEL ? require("./data/site.json") : readFile("site", {});
 
 module.exports = { getCars, updateCars, addTo, getList, getSite, isPhoto, savePhoto, deletePhotos, EXT, useRedis, useBlob };
