@@ -66,6 +66,7 @@ __OG_EXTRA__
           <button type="button" class="g-nav g-prev" id="gPrev" aria-label="Previous photo">‹</button>
           <button type="button" class="g-nav g-next" id="gNext" aria-label="Next photo">›</button>
           <span class="g-count" id="gCount" aria-live="polite"></span>
+          <button type="button" class="g-full" id="gFull" aria-label="View photos full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Fullscreen</span></button>
         </div>
         <div class="g-thumbs" id="gThumbs" role="group" aria-label="All photos"></div>
       </div>
@@ -183,6 +184,21 @@ __OG_EXTRA__
     <div class="grid" id="similar"></div>
   </section>
 </main>
+
+<dialog class="lightbox" id="lightbox" aria-label="Photos">
+  <div class="lb-top">
+    <span class="lb-title" id="lbTitle"></span>
+    <span class="lb-count" id="lbCount" aria-live="polite"></span>
+    <button type="button" class="lb-btn" id="lbZoom" aria-label="Zoom in" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5L21 21M10.5 7.5v6M7.5 10.5h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <button type="button" class="lb-btn" id="lbClose" aria-label="Close full screen photos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+  </div>
+  <div class="lb-stage" id="lbStage">
+    <img id="lbImg" alt="">
+    <button type="button" class="lb-nav lb-prev" id="lbPrev" aria-label="Previous photo">‹</button>
+    <button type="button" class="lb-nav lb-next" id="lbNext" aria-label="Next photo">›</button>
+  </div>
+  <div class="lb-thumbs" id="lbThumbs" role="group" aria-label="All photos"></div>
+</dialog>
 
 <main class="wrap car-missing" id="carMissing" hidden>
   <p class="eyebrow">Not available</p>

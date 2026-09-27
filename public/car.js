@@ -16,10 +16,17 @@ function showPhoto(i){
   $("gCount").textContent = `${at + 1} / ${pics.length}`;
   $("gThumbs").querySelectorAll("button").forEach((b, j)=>{
     b.setAttribute("aria-current", j === at);
-    if(j === at) b.scrollIntoView({block:"nearest", inline:"nearest"});
+    if(j === at && !$("lightbox").open) scrollThumb($("gThumbs"), b);
   });
+  drawLightbox();
   // Warm up the next photo so arrowing through feels instant
   if(pics.length > 1){ const n = new Image(); n.src = pics[(at + 1) % pics.length]; }
+}
+// Scroll a thumbnail strip (not the page) so the current thumbnail is visible
+function scrollThumb(strip, btn){
+  const s = strip.getBoundingClientRect(), b = btn.getBoundingClientRect();
+  if(b.left < s.left || b.right > s.right) strip.scrollLeft += b.left - s.left - (s.width - b.width) / 2;
+  if(b.top < s.top || b.bottom > s.bottom) strip.scrollTop += b.top - s.top - (s.height - b.height) / 2;
 }
 function drawGallery(){
   pics = photos(car);
@@ -27,14 +34,19 @@ function drawGallery(){
   $("gallery").classList.toggle("single", !many);
   $("gPrev").hidden = $("gNext").hidden = $("gCount").hidden = !many;
   $("gThumbs").hidden = !many;
+  $("gFull").hidden = !pics.length;
+  $("gStage").classList.toggle("can-zoom", pics.length > 0);
   if(!pics.length){ $("gSlide").innerHTML = `<div class="g-drawing">${carSVG(car)}<p>Photos coming soon</p></div>`; return; }
   $("gThumbs").innerHTML = pics.map((src, i)=>`<button type="button" data-i="${i}" aria-label="Photo ${i + 1}"><img src="${esc(src)}" alt="" loading="lazy"></button>`).join("");
+  $("lbThumbs").innerHTML = many ? $("gThumbs").innerHTML : "";
+  $("lbThumbs").hidden = $("lbPrev").hidden = $("lbNext").hidden = !many;
   showPhoto(0);
 }
 $("gPrev").addEventListener("click", ()=>showPhoto(at - 1));
 $("gNext").addEventListener("click", ()=>showPhoto(at + 1));
 $("gThumbs").addEventListener("click", e=>{ const b = e.target.closest("[data-i]"); if(b) showPhoto(+b.dataset.i); });
 $("gStage").addEventListener("keydown", e=>{
+  if(e.key === "Enter" && e.target === $("gStage")){ e.preventDefault(); openLightbox(); }
   if(e.key === "ArrowLeft"){ e.preventDefault(); showPhoto(at - 1); }
   if(e.key === "ArrowRight"){ e.preventDefault(); showPhoto(at + 1); }
 });
@@ -44,6 +56,81 @@ $("gStage").addEventListener("touchstart", e=>{ touchX = e.touches[0].clientX; }
 $("gStage").addEventListener("touchend", e=>{
   if(touchX === null) return;
   const dx = e.changedTouches[0].clientX - touchX; touchX = null;
+  if(Math.abs(dx) > 40) showPhoto(at + (dx < 0 ? 1 : -1));
+}, {passive:true});
+
+// ---------- Full-screen viewer ----------
+const lb = $("lightbox");
+function drawLightbox(){
+  if(!lb.open || !pics.length) return;
+  setZoom(false);
+  $("lbImg").src = pics[at];
+  $("lbImg").alt = `${car.year} ${car.make} ${car.model}, photo ${at + 1} of ${pics.length}`;
+  $("lbCount").textContent = pics.length > 1 ? `${at + 1} / ${pics.length}` : "";
+  $("lbThumbs").querySelectorAll("button").forEach((b, j)=>{
+    b.setAttribute("aria-current", j === at);
+    if(j === at) scrollThumb($("lbThumbs"), b);
+  });
+}
+function openLightbox(){
+  if(!pics.length || lb.open) return;
+  $("lbTitle").textContent = `${car.year} ${car.make} ${car.model}`;
+  document.documentElement.classList.add("lb-lock");
+  lb.showModal();
+  drawLightbox();
+  // Real full screen where the browser allows it (not on iPhone); the viewer still fills the window otherwise
+  if(lb.requestFullscreen && matchMedia("(pointer:fine)").matches) lb.requestFullscreen().catch(()=>{});
+}
+function closeLightbox(){ if(lb.open) lb.close(); }
+lb.addEventListener("close", ()=>{
+  document.documentElement.classList.remove("lb-lock");
+  if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+  setZoom(false);
+  showPhoto(at);   // main gallery shows the photo you ended on
+});
+// Leaving browser full screen (Esc) closes the viewer too, so one Esc is enough
+document.addEventListener("fullscreenchange", ()=>{ if(!document.fullscreenElement) closeLightbox(); });
+
+$("gFull").addEventListener("click", e=>{ e.stopPropagation(); openLightbox(); });
+$("gSlide").addEventListener("click", ()=>openLightbox());
+$("lbClose").addEventListener("click", closeLightbox);
+$("lbPrev").addEventListener("click", ()=>showPhoto(at - 1));
+$("lbNext").addEventListener("click", ()=>showPhoto(at + 1));
+$("lbThumbs").addEventListener("click", e=>{ const b = e.target.closest("[data-i]"); if(b) showPhoto(+b.dataset.i); });
+lb.addEventListener("keydown", e=>{
+  if(e.key === "ArrowLeft"){ e.preventDefault(); showPhoto(at - 1); }
+  if(e.key === "ArrowRight"){ e.preventDefault(); showPhoto(at + 1); }
+});
+// Clicking the dark area around the photo closes the viewer
+$("lbStage").addEventListener("click", e=>{ if(e.target === $("lbStage") && !$("lbStage").classList.contains("zoomed")) closeLightbox(); });
+
+// Zoom: click/tap the photo (or the magnifier) to see it at full size, drag or scroll to look around
+function setZoom(on, point){
+  const stage = $("lbStage"), img = $("lbImg");
+  stage.classList.toggle("zoomed", on);
+  $("lbZoom").setAttribute("aria-pressed", on);
+  $("lbZoom").setAttribute("aria-label", on ? "Zoom out" : "Zoom in");
+  if(!on){ stage.scrollLeft = stage.scrollTop = 0; return; }
+  requestAnimationFrame(()=>{
+    const r = stage.getBoundingClientRect();
+    const fx = point ? point.fx : .5, fy = point ? point.fy : .5;
+    stage.scrollLeft = img.offsetWidth * fx - r.width / 2;
+    stage.scrollTop = img.offsetHeight * fy - r.height / 2;
+  });
+}
+$("lbImg").addEventListener("click", e=>{
+  const zoomed = $("lbStage").classList.contains("zoomed");
+  if(zoomed){ setZoom(false); return; }
+  const r = $("lbImg").getBoundingClientRect();
+  setZoom(true, {fx: (e.clientX - r.left) / r.width, fy: (e.clientY - r.top) / r.height});
+});
+$("lbZoom").addEventListener("click", ()=>setZoom(!$("lbStage").classList.contains("zoomed")));
+// Swipe between photos (only when not zoomed, so dragging a zoomed photo pans it)
+let lbX = null;
+$("lbStage").addEventListener("touchstart", e=>{ lbX = e.touches.length === 1 ? e.touches[0].clientX : null; }, {passive:true});
+$("lbStage").addEventListener("touchend", e=>{
+  if(lbX === null || $("lbStage").classList.contains("zoomed")) return;
+  const dx = e.changedTouches[0].clientX - lbX; lbX = null;
   if(Math.abs(dx) > 40) showPhoto(at + (dx < 0 ? 1 : -1));
 }, {passive:true});
 
