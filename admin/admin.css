@@ -127,3 +127,5 @@ body{padding-bottom:40px}
 
 .row-actions{display:flex;gap:8px}
 @media (max-width:700px){.row-actions{grid-column:1/-1}.row-actions .btn{flex:1}}
+
+.storage-warn{border:1px solid var(--red-hi);background:rgba(211,48,47,.1);padding:14px 16px;margin-bottom:20px;font-size:15px;line-height:1.5}

@@ -2,28 +2,30 @@ const express = require("express");
 const fs = require("fs/promises");
 const path = require("path");
 const crypto = require("crypto");
+const store = require("./store");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
-const DATA = path.join(__dirname, "data");
-const LEADS_FILE = path.join(DATA, "leads.json");
-const MESSAGES_FILE = path.join(DATA, "messages.json");
-const CARS_FILE = path.join(DATA, "cars.json");
-const PHOTO_DIR = path.join(__dirname, "public", "cars");
 
 app.disable("x-powered-by");
+app.set("trust proxy", true);   // behind Vercel's proxy: gives the real https address and visitor IP
 // Public forms get a small JSON limit; the admin API sets its own.
 const smallJson = express.json({ limit: "10kb" });
 app.use((req, res, next) => req.path.startsWith("/api/admin/") ? next() : smallJson(req, res, next));
+
+class InputError extends Error {}
+const clean = (v, max) => String(v ?? "").trim().slice(0, max);
+const carName = car => car ? `${car.year} ${car.make} ${car.model} ${car.trim || ""}`.trim() : "";
+
 // Each car's own page, e.g. /car/MJ1044-2018-toyota-hilux-sr5 (the words after the id are optional).
 // The title, description and photo are filled in here so links shared on Facebook show the right car.
 const attr = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 app.get(/^\/car\/([A-Za-z0-9]+)(?:-[A-Za-z0-9-]*)?\/?$/, async (req, res, next) => {
   try {
     const [template, cars] = await Promise.all([
-      fs.readFile(path.join(__dirname, "public", "car.html"), "utf8"),
-      readJson(CARS_FILE, []),
+      fs.readFile(path.join(__dirname, "views", "car.html"), "utf8"),   // template, filled in below
+      store.getCars(),
     ]);
     const car = cars.find(c => c.id === req.params[0] && !c.hidden);
     const origin = `${req.protocol}://${req.get("host")}`;
@@ -31,20 +33,21 @@ app.get(/^\/car\/([A-Za-z0-9]+)(?:-[A-Za-z0-9-]*)?\/?$/, async (req, res, next) 
     let desc = "This car has sold or is no longer listed. See what's in stock now at MJ's Auto Hub, Avondale, Auckland.";
     let extra = '<meta name="robots" content="noindex">';
     if (car) {
-      const name = `${car.year} ${car.make} ${car.model} ${car.trim || ""}`.trim();
+      const name = carName(car);
       const price = "$" + Number(car.price).toLocaleString("en-NZ");
       title = `${name} · ${price} · MJ's Auto Hub`;
       desc = [`${name} for ${price}`, `${Number(car.km).toLocaleString("en-NZ")} km`, car.engine, car.trans, car.origin].filter(Boolean).join(", ") + ". Inspected, PPSR checked, current WOF and rego. MJ's Auto Hub, Avondale, Auckland.";
-      const photo = (car.photos || [])[0];
+      const first = (car.photos || [])[0];
+      const photo = first ? (first.startsWith("http") ? first : origin + first) : "";
       const ld = {
         "@context": "https://schema.org", "@type": "Car", name, brand: car.make, model: car.model,
         vehicleModelDate: String(car.year), bodyType: car.body, color: car.colorName || undefined,
         mileageFromOdometer: { "@type": "QuantitativeValue", value: car.km, unitCode: "KMT" },
-        image: photo ? origin + photo : undefined, description: car.note || undefined,
+        image: photo || undefined, description: car.note || undefined,
         offers: { "@type": "Offer", price: car.price, priceCurrency: "NZD", availability: "https://schema.org/InStock",
           seller: { "@type": "AutoDealer", name: "MJ's Auto Hub", telephone: "+64 22 529 4271" } },
       };
-      extra = (photo ? `<meta property="og:image" content="${attr(origin + photo)}">\n` : "") +
+      extra = (photo ? `<meta property="og:image" content="${attr(photo)}">\n` : "") +
         `<meta property="og:url" content="${attr(origin + req.path)}">\n` +
         `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>`;
     }
@@ -55,28 +58,22 @@ app.get(/^\/car\/([A-Za-z0-9]+)(?:-[A-Za-z0-9-]*)?\/?$/, async (req, res, next) 
   } catch (err) { next(err); }
 });
 
-// car.html is only a template for the route above.
+// Old address for the template; the page itself lives at /car/<id>.
 app.get(["/car", "/car/", "/car.html"], (req, res) => res.redirect(301, "/cars"));
 
 // The stock page shares its name with the public/cars photo folder, so route it explicitly.
 app.get(["/cars", "/cars/"], (req, res) => res.sendFile(path.join(__dirname, "public", "cars.html")));
 app.use(express.static(path.join(__dirname, "public"), { extensions: ["html"] }));
 
-async function readJson(file, fallback) {
-  try { return JSON.parse(await fs.readFile(file, "utf8")); }
-  catch (err) { if (err.code === "ENOENT") return fallback; throw err; }
-}
-
-// Cars and business info are read fresh on every request,
-// so edits to data/cars.json or data/site.json show up without a restart.
+// Cars and business info are read fresh on every request, so admin edits show up straight away.
 app.get("/api/cars", async (req, res, next) => {
-  try { res.json((await readJson(CARS_FILE, [])).filter(c => !c.hidden)); } catch (err) { next(err); }
+  try { res.json((await store.getCars()).filter(c => !c.hidden)); } catch (err) { next(err); }
 });
 app.get("/api/site", async (req, res, next) => {
-  try { res.json(await readJson(path.join(DATA, "site.json"), {})); } catch (err) { next(err); }
+  try { res.json(await store.getSite()); } catch (err) { next(err); }
 });
 
-// Simple per-IP limit so the booking form can't be flooded.
+// Simple per-IP limit so the forms can't be flooded.
 const hits = new Map();
 function rateLimit(req, res, next) {
   const now = Date.now(), windowMs = 10 * 60 * 1000, max = 5;
@@ -84,32 +81,6 @@ function rateLimit(req, res, next) {
   if (list.length >= max) return res.status(429).json({ error: "Too many requests. Please call us instead" });
   list.push(now); hits.set(req.ip, list); next();
 }
-
-// Writes are queued so two bookings at once can't overwrite each other.
-let writeQueue = Promise.resolve();
-function appendTo(file, entry) {
-  const job = writeQueue.then(async () => {
-    const list = await readJson(file, []);
-    list.push(entry);
-    await fs.writeFile(file, JSON.stringify(list, null, 2));
-  });
-  writeQueue = job.catch(() => {});
-  return job;
-}
-const saveLead = lead => appendTo(LEADS_FILE, lead);
-// Read-modify-write on a JSON file, in the same queue as appendTo.
-function updateJson(file, fallback, change) {
-  const job = writeQueue.then(async () => {
-    const data = await readJson(file, fallback);
-    const result = await change(data);
-    await fs.writeFile(file, JSON.stringify(data, null, 2) + "\n");
-    return result;
-  });
-  writeQueue = job.catch(() => {});
-  return job;
-}
-
-const clean = (v, max) => String(v ?? "").trim().slice(0, max);
 
 app.post("/api/leads", rateLimit, async (req, res, next) => {
   const b = req.body || {};
@@ -127,16 +98,14 @@ app.post("/api/leads", rateLimit, async (req, res, next) => {
   if (lead.phone.replace(/\D/g, "").length < 7) return res.status(400).json({ error: "Enter a phone number we can call" });
   if (lead.date && !/^\d{4}-\d{2}-\d{2}$/.test(lead.date)) lead.date = "";
   try {
-    const cars = await readJson(path.join(DATA, "cars.json"), []);
-    const car = cars.find(c => c.id === lead.carId);
-    lead.car = car ? `${car.year} ${car.make} ${car.model} ${car.trim}` : "";
-    await saveLead(lead);
+    lead.car = carName((await store.getCars()).find(c => c.id === lead.carId));
+    await store.addTo("leads", lead);
     console.log(`New test-drive request from ${lead.name} (${lead.phone})${lead.car ? " for " + lead.car : ""}`);
     res.status(201).json({ ok: true });
   } catch (err) { next(err); }
 });
 
-// General enquiries from the Contact page.
+// General enquiries from the Contact page and car pages.
 const TOPICS = ["Buying a car", "Finance", "Trade-in", "Selling my car", "Something else"];
 const METHODS = ["Call", "Text", "Email"];
 app.post("/api/messages", rateLimit, async (req, res, next) => {
@@ -161,16 +130,15 @@ app.post("/api/messages", rateLimit, async (req, res, next) => {
   if (msg.method !== "Email" && !hasPhone) return res.status(400).json({ error: "Enter a phone number, or choose email" });
   if (!msg.message) return res.status(400).json({ error: "Write a short message" });
   try {
-    const cars = await readJson(path.join(DATA, "cars.json"), []);
-    const car = cars.find(c => c.id === msg.carId);
-    msg.car = car ? `${car.year} ${car.make} ${car.model} ${car.trim}` : "";
-    await appendTo(MESSAGES_FILE, msg);
+    msg.car = carName((await store.getCars()).find(c => c.id === msg.carId));
+    await store.addTo("messages", msg);
     console.log(`New message from ${msg.name} about ${msg.topic.toLowerCase()} (reply by ${msg.method.toLowerCase()})`);
     res.status(201).json({ ok: true });
   } catch (err) { next(err); }
 });
 
-// Admin area: manage cars and photos, read requests and messages. Only turned on when ADMIN_PASSWORD is set.
+// ---------- Admin area: manage cars and photos, read requests and messages ----------
+// Only turned on when ADMIN_PASSWORD is set (in Vercel: Settings -> Environment Variables).
 function requireAdmin(req, res, next) {
   if (!ADMIN_PASSWORD) return res.status(404).send("Not found");
   const [scheme, encoded] = (req.headers.authorization || "").split(" ");
@@ -182,8 +150,6 @@ function requireAdmin(req, res, next) {
 
 const BODIES = ["Hatchback", "Sedan", "Station Wagon", "SUV", "Ute", "People Mover", "Coupe"];
 const ORIGINS = ["NZ New", "Import"];
-const PHOTO_PATH = /^\/cars\/[a-z0-9-]+\.(jpg|jpeg|png|webp)$/;
-class InputError extends Error {}
 // Text shown on the site: trimmed, length-capped, and without < > so it can't inject markup.
 const text = (v, max) => clean(v, max).replace(/[<>]/g, "");
 function int(v, name, min, max) {
@@ -211,7 +177,7 @@ function carFromInput(b, existing = {}) {
     origin: ORIGINS.includes(b.origin) ? b.origin : "NZ New",
     tag: text(b.tag, 20),
     note: text(b.note, 1500),
-    photos: Array.isArray(b.photos) ? b.photos.filter(p => PHOTO_PATH.test(p)).slice(0, 30) : [],
+    photos: Array.isArray(b.photos) ? b.photos.filter(store.isPhoto).slice(0, 30) : [],
     hidden: !!b.hidden,
     featured: !!b.featured,
   };
@@ -221,23 +187,17 @@ function carFromInput(b, existing = {}) {
   if (!car.featured) delete car.featured;
   return car;
 }
-async function deletePhotos(paths) {
-  for (const p of paths) {
-    if (!PHOTO_PATH.test(p)) continue;
-    await fs.unlink(path.join(PHOTO_DIR, path.basename(p))).catch(() => {});
-  }
-}
 
-const admin = express.Router();
-admin.use(requireAdmin);
+const adminApi = express.Router();
+const carJson = express.json({ limit: "50kb" });
 
-admin.get("/api/admin/cars", async (req, res, next) => {
-  try { res.json(await readJson(CARS_FILE, [])); } catch (err) { next(err); }
+adminApi.get("/cars", async (req, res, next) => {
+  try { res.json(await store.getCars()); } catch (err) { next(err); }
 });
 
-admin.post("/api/admin/cars", express.json({ limit: "50kb" }), async (req, res, next) => {
+adminApi.post("/cars", carJson, async (req, res, next) => {
   try {
-    const car = await updateJson(CARS_FILE, [], cars => {
+    const car = await store.updateCars(cars => {
       const nums = cars.map(c => +String(c.id).replace(/\D/g, "")).filter(Number.isFinite);
       const id = "MJ" + (Math.max(1000, ...nums) + 1);
       const newest = Math.min(0, ...cars.map(c => Number(c.added) || 0));
@@ -249,10 +209,10 @@ admin.post("/api/admin/cars", express.json({ limit: "50kb" }), async (req, res, 
   } catch (err) { next(err); }
 });
 
-admin.put("/api/admin/cars/:id", express.json({ limit: "50kb" }), async (req, res, next) => {
+adminApi.put("/cars/:id", carJson, async (req, res, next) => {
   try {
     let removed = [];
-    const car = await updateJson(CARS_FILE, [], cars => {
+    const car = await store.updateCars(cars => {
       const i = cars.findIndex(c => c.id === req.params.id);
       if (i < 0) throw new InputError("That car no longer exists. Refresh the page");
       const updated = carFromInput(req.body || {}, cars[i]);
@@ -260,57 +220,64 @@ admin.put("/api/admin/cars/:id", express.json({ limit: "50kb" }), async (req, re
       cars[i] = updated;
       return updated;
     });
-    await deletePhotos(removed);
+    await store.deletePhotos(removed);
     res.json(car);
   } catch (err) { next(err); }
 });
 
-admin.delete("/api/admin/cars/:id", async (req, res, next) => {
+adminApi.delete("/cars/:id", async (req, res, next) => {
   try {
-    const car = await updateJson(CARS_FILE, [], cars => {
+    const car = await store.updateCars(cars => {
       const i = cars.findIndex(c => c.id === req.params.id);
       if (i < 0) throw new InputError("That car no longer exists. Refresh the page");
       return cars.splice(i, 1)[0];
     });
-    await deletePhotos(car.photos || []);
+    await store.deletePhotos(car.photos || []);
     res.json({ ok: true });
   } catch (err) { next(err); }
 });
 
-// Photos are resized in the browser, then sent as a raw image body.
-const PHOTO_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
-admin.post("/api/admin/photos", express.raw({ type: Object.keys(PHOTO_TYPES), limit: "12mb" }), async (req, res, next) => {
+// Photos are shrunk in the browser (to 1600px), then sent as a raw image body.
+// Vercel accepts request bodies up to 4.5 MB, well above a shrunk photo.
+adminApi.post("/photos", express.raw({ type: Object.keys(store.EXT), limit: "4mb" }), async (req, res, next) => {
   try {
-    const ext = PHOTO_TYPES[req.headers["content-type"]];
-    if (!ext || !Buffer.isBuffer(req.body) || !req.body.length) throw new InputError("Upload a JPEG, PNG or WebP photo");
-    await fs.mkdir(PHOTO_DIR, { recursive: true });
-    const name = `${Date.now().toString(36)}-${crypto.randomBytes(4).toString("hex")}.${ext}`;
-    await fs.writeFile(path.join(PHOTO_DIR, name), req.body);
-    res.status(201).json({ path: "/cars/" + name });
+    const type = req.headers["content-type"];
+    if (!store.EXT[type] || !Buffer.isBuffer(req.body) || !req.body.length) throw new InputError("Upload a JPEG, PNG or WebP photo");
+    if (process.env.VERCEL && !store.useBlob) throw new InputError("Photo storage isn't connected yet. In Vercel, add Blob storage to this project and redeploy");
+    res.status(201).json({ path: await store.savePhoto(req.body, type) });
   } catch (err) { next(err); }
 });
 
-admin.get("/api/admin/inbox", async (req, res, next) => {
+adminApi.get("/inbox", async (req, res, next) => {
   try {
-    res.json({
-      leads: (await readJson(LEADS_FILE, [])).slice().reverse(),
-      messages: (await readJson(MESSAGES_FILE, [])).slice().reverse(),
-    });
+    const [leads, messages] = await Promise.all([store.getList("leads"), store.getList("messages")]);
+    res.json({ leads: leads.reverse(), messages: messages.reverse() });
   } catch (err) { next(err); }
 });
 
-admin.use("/admin", express.static(path.join(__dirname, "admin")));
-app.use(admin);
+// Tells the admin page whether online storage is connected (shown as a warning if not)
+adminApi.get("/status", (req, res) => {
+  res.json({ onVercel: !!process.env.VERCEL, database: store.useRedis, photos: store.useBlob });
+});
+
+app.use("/api/admin", requireAdmin, adminApi);
+app.use("/admin", requireAdmin, express.static(path.join(__dirname, "admin")));
 
 app.use((err, req, res, next) => {
   if (err instanceof InputError) return res.status(400).json({ error: err.message });
   if (err.type === "entity.too.large") return res.status(413).json({ error: "That file is too big" });
+  if (err.userMessage) return res.status(503).json({ error: err.userMessage });
   console.error(err);
   res.status(500).json({ error: "Something went wrong on our end" });
 });
 
-app.listen(PORT, () => {
-  console.log(`MJ's Auto Hub running at http://localhost:${PORT}`);
-  if (ADMIN_PASSWORD) console.log(`Admin: http://localhost:${PORT}/admin`);
-  else console.log("Admin area /admin is off. Set ADMIN_PASSWORD to turn it on.");
-});
+// On Vercel the app is exported and Vercel runs it; on your computer it starts a server.
+module.exports = app;
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`MJ's Auto Hub running at http://localhost:${PORT}`);
+    console.log(store.useRedis ? "Saving cars and requests to Upstash Redis" : "Saving cars and requests in the data folder");
+    if (ADMIN_PASSWORD) console.log(`Admin: http://localhost:${PORT}/admin`);
+    else console.log("Admin area /admin is off. Set ADMIN_PASSWORD to turn it on.");
+  });
+}

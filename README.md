@@ -17,7 +17,7 @@ Then open http://localhost:3000.
 |---|---|---|
 | `/` | Home: search, body types, highlighted cars, finance | `public/index.html`, `public/home.js` |
 | `/cars` | Our stock, with filters (e.g. `/cars?body=SUV&max=20000`) | `public/cars.html`, `public/cars.js` |
-| `/car/MJ1044-…` | One car: photos, specs, finance calculator, book a test drive, ask a question, similar cars | `public/car.html` (template filled in by `server.js`), `public/car.js` |
+| `/car/MJ1044-…` | One car: photos, specs, finance calculator, book a test drive, ask a question, similar cars | `views/car.html` (template filled in by `server.js`), `public/car.js` |
 | `/finance` | Finance and payment calculator (`/finance?price=16990`) | `public/finance.html`, `public/finance.js` |
 | `/why` | Why MJ’s | `public/why.html` |
 | `/contact` | Contact, **book a test drive** (`#book`) and messages (`#message`) | `public/contact.html`, `public/contact.js` |
@@ -54,3 +54,22 @@ In the admin area you can:
 - **Contact page messages:** the page is at `/contact` (`public/contact.html`). Messages are saved to `data/messages.json` and shown at `/admin`.
 - **Link to a car from Contact:** `/contact?car=MJ1041` opens the Contact page with that car already chosen.
 - **Look and behaviour:** `public/styles.css` and `public/app.js`.
+
+## Deploying to Vercel
+
+Vercel can't save files, so the live site keeps its data in online storage:
+
+| What | Where on Vercel | Where on your computer |
+|---|---|---|
+| Cars, test-drive requests, messages | Upstash for Redis | `data/*.json` |
+| Photos uploaded in admin | Vercel Blob | `public/cars/` |
+
+1. Push the project to GitHub and import it in Vercel (framework preset **Other**, no build command). `vercel.json` sets everything else up.
+2. In the Vercel project, open **Storage** and add **Upstash for Redis** (from the Marketplace) and **Blob**. Connect both to this project.
+3. In **Settings → Environment Variables**, add `ADMIN_PASSWORD` with a long password.
+4. **Redeploy** (Deployments → ⋯ → Redeploy) so the new settings are picked up.
+5. Open `https://<your-site>.vercel.app/admin`, type any username and your password.
+
+On the first visit the database is filled from `data/cars.json`. After that, the admin area is the place to change cars; editing `data/cars.json` no longer changes the live site.
+
+If storage isn't connected yet, the admin area shows a red warning and saving is blocked with a message saying what to add.

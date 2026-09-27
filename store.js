@@ -1,0 +1,129 @@
+// Where the site keeps its data.
+//
+// On Vercel the site's own files can't be changed, so data goes to online storage:
+//   - cars, test-drive requests and messages -> Upstash Redis (connect it in Vercel: Storage -> Upstash for Redis)
+//   - photos -> Vercel Blob (connect it in Vercel: Storage -> Blob)
+// On your own computer (no storage connected) everything stays in the data/ folder and public/cars, as before.
+const fs = require("fs/promises");
+const path = require("path");
+const crypto = require("crypto");
+
+const DATA = path.join(__dirname, "data");
+const PHOTO_DIR = path.join(__dirname, "public", "cars");
+
+// Vercel's Upstash integration sets KV_REST_API_*; a database made on upstash.com uses UPSTASH_REDIS_REST_*.
+const REDIS_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || "";
+const REDIS_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || "";
+const BLOB_TOKEN = process.env.BLOB_READ_WRITE_TOKEN || "";
+const useRedis = !!(REDIS_URL && REDIS_TOKEN);
+const useBlob = !!BLOB_TOKEN;
+const KEY = name => `mj:${name}`;   // e.g. mj:cars, mj:leads, mj:messages
+
+// On Vercel the data folder is read-only, so saving needs Redis connected.
+function needsDatabase(){
+  if (process.env.VERCEL && !useRedis) {
+    throw Object.assign(new Error("No database connected"), {
+      userMessage: "The database isn't connected yet. In Vercel, add Upstash for Redis to this project and redeploy",
+    });
+  }
+}
+
+// ---------- Redis (Upstash REST API: send a command as a JSON array) ----------
+async function redis(...command){
+  const res = await fetch(REDIS_URL, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${REDIS_TOKEN}`, "Content-Type": "application/json" },
+    body: JSON.stringify(command),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.error) throw new Error(`Redis ${command[0]} failed: ${data.error || res.status}`);
+  return data.result;
+}
+
+// ---------- Local files ----------
+const file = name => path.join(DATA, `${name}.json`);
+async function readFile(name, fallback){
+  try { return JSON.parse(await fs.readFile(file(name), "utf8")); }
+  catch (err) { if (err.code === "ENOENT") return fallback; throw err; }
+}
+// Writes are queued so two saves at once can't overwrite each other.
+let queue = Promise.resolve();
+function queued(job){
+  const run = queue.then(job);
+  queue = run.catch(() => {});
+  return run;
+}
+
+// ---------- Cars: one JSON document ----------
+async function getCars(){
+  if (!useRedis) return readFile("cars", []);
+  const raw = await redis("GET", KEY("cars"));
+  if (raw) return JSON.parse(raw);
+  // First run on Vercel: start from the cars in data/cars.json
+  const seed = await readFile("cars", []);
+  await redis("SET", KEY("cars"), JSON.stringify(seed), "NX");
+  return JSON.parse(await redis("GET", KEY("cars")));
+}
+// Read, change and save the car list. change(cars) edits the array in place and returns a result.
+function updateCars(change){
+  needsDatabase();
+  return queued(async () => {
+    const cars = await getCars();
+    const result = await change(cars);
+    if (useRedis) await redis("SET", KEY("cars"), JSON.stringify(cars));
+    else await fs.writeFile(file("cars"), JSON.stringify(cars, null, 2) + "\n");
+    return result;
+  });
+}
+
+// ---------- Test-drive requests and messages: lists, newest last ----------
+function addTo(list, entry){
+  needsDatabase();
+  if (useRedis) return redis("RPUSH", KEY(list), JSON.stringify(entry));
+  return queued(async () => {
+    const items = await readFile(list, []);
+    items.push(entry);
+    await fs.writeFile(file(list), JSON.stringify(items, null, 2));
+  });
+}
+async function getList(list){
+  if (!useRedis) return readFile(list, []);
+  return (await redis("LRANGE", KEY(list), 0, -1)).map(s => JSON.parse(s));
+}
+
+// ---------- Photos ----------
+const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+// A photo is either a local file (/cars/abc.jpg) or a Vercel Blob address.
+const LOCAL_PHOTO = /^\/cars\/[a-z0-9-]+\.(jpg|jpeg|png|webp)$/;
+const BLOB_PHOTO = /^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\/cars\/[A-Za-z0-9._-]+$/;
+const isPhoto = p => typeof p === "string" && (LOCAL_PHOTO.test(p) || BLOB_PHOTO.test(p));
+
+async function savePhoto(buffer, contentType){
+  const name = `${Date.now().toString(36)}-${crypto.randomBytes(4).toString("hex")}.${EXT[contentType]}`;
+  if (useBlob){
+    const { put } = require("@vercel/blob");
+    const blob = await put(`cars/${name}`, buffer, { access: "public", contentType, token: BLOB_TOKEN, addRandomSuffix: false });
+    return blob.url;
+  }
+  await fs.mkdir(PHOTO_DIR, { recursive: true });
+  await fs.writeFile(path.join(PHOTO_DIR, name), buffer);
+  return "/cars/" + name;
+}
+async function deletePhotos(paths){
+  const blobs = paths.filter(p => BLOB_PHOTO.test(p));
+  if (blobs.length && useBlob){
+    const { del } = require("@vercel/blob");
+    await del(blobs, { token: BLOB_TOKEN }).catch(err => console.error("Couldn't delete photos:", err.message));
+  }
+  // Local photos can only be removed when running on your own computer
+  if (!process.env.VERCEL){
+    for (const p of paths.filter(p => LOCAL_PHOTO.test(p))){
+      await fs.unlink(path.join(PHOTO_DIR, path.basename(p))).catch(() => {});
+    }
+  }
+}
+
+// Site settings (hours etc.) are part of the code, edited in data/site.json
+const getSite = () => readFile("site", {});
+
+module.exports = { getCars, updateCars, addTo, getList, getSite, isPhoto, savePhoto, deletePhotos, EXT, useRedis, useBlob };
