@@ -42,7 +42,7 @@ function carSVG(c){
   return `<svg viewBox="0 0 320 124" role="img" aria-label="${esc(c.colorName || "")} ${esc(String(c.body || "").toLowerCase())} illustration">
     <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient></defs>
     <ellipse cx="162" cy="${cy + 18}" rx="150" ry="7" fill="#000" opacity=".55"/>
-    <path d="${s.body}" fill="${esc(c.color || "#b8bcc2")}"/>
+    <path d="${s.body}" style="fill:${esc(c.color || "#b8bcc2")}"/>
     <path d="${s.body}" fill="url(#${gid})"/>
     ${s.win.map(w=>`<path d="${w}" fill="#161a1f" opacity=".92"/>`).join("")}
     <rect x="286" y="${s.hy}" width="14" height="5" rx="2" fill="#f4f2ef" opacity=".85"/>
@@ -149,3 +149,39 @@ function initCalc(startPrice){
   $("calc").addEventListener("submit", e=>e.preventDefault());
   calc();
 }
+
+// Light/dark toggle. Dark is the default; the choice is remembered in this browser only.
+(function themeToggle(){
+  const root = document.documentElement;
+  const actions = document.querySelector(".nav .nav-actions");
+  if(!actions) return;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  const btn = document.createElement("button");
+  btn.type = "button"; btn.className = "theme-btn";
+  btn.innerHTML = `<svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg>` +
+    `<svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+  // On phones and tablets the switch lives inside the Menu instead (no room in the top bar)
+  const list = document.getElementById("navLinks");
+  const item = document.createElement("li");
+  item.className = "menu-theme";
+  item.innerHTML = `<button type="button">${btn.innerHTML}<span></span></button>`;
+  const sync = () => {
+    const light = root.dataset.theme === "light";
+    const label = light ? "Switch to dark mode" : "Switch to light mode";
+    btn.setAttribute("aria-label", label);
+    btn.title = label;
+    item.querySelector("span").textContent = light ? "Dark mode" : "Light mode";
+    if(meta) meta.content = light ? "#f5f3f0" : "#0c0c0c";
+  };
+  const toggle = () => {
+    const light = root.dataset.theme !== "light";
+    if(light) root.dataset.theme = "light"; else delete root.dataset.theme;
+    try { localStorage.setItem("mj-theme", light ? "light" : "dark"); } catch(e){}
+    sync();
+  };
+  btn.addEventListener("click", toggle);
+  item.querySelector("button").addEventListener("click", e=>{ e.stopPropagation(); toggle(); });
+  actions.prepend(btn);
+  if(list) list.appendChild(item);
+  sync();
+})();

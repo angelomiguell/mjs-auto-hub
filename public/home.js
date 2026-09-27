@@ -16,7 +16,7 @@ async function init(){
   $("bodyTiles").innerHTML = BODY_TYPES.filter(b=>b.value!=="Coupe" || cars.some(c=>c.body==="Coupe")).map(b=>{
     const n = cars.filter(c=>c.body===b.value).length;
     return `<a class="body-tile" href="/cars?body=${encodeURIComponent(b.value)}">
-      ${carSVG({body:b.value, color:"#dfe1e4", colorName:"", id:"tile"})}
+      ${carSVG({body:b.value, color:"var(--tile-car)", colorName:"", id:"tile"})}
       <strong>${esc(b.label)}</strong>
       <small>${n ? `${n} in stock` : "Ask us"}</small>
     </a>`;
