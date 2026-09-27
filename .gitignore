@@ -4,3 +4,4 @@ data/leads.json
 data/messages.json
 .vercel
 .DS_Store
+data/views.json

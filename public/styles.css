@@ -66,7 +66,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .nav ul{display:flex;gap:26px;list-style:none;margin:0;padding:0}
 .nav ul a{text-decoration:none;color:var(--muted);font-size:13px;letter-spacing:.14em;text-transform:uppercase;font-weight:500}
 .nav ul a:hover{color:var(--chalk)}
-.saved-btn{display:flex;align-items:center;gap:8px;background:none;border:1px solid var(--line);border-radius:999px;padding:0 16px;min-height:44px;cursor:pointer;font-size:14px;transition:border-color .15s}
+.saved-btn{display:flex;align-items:center;gap:8px;background:none;border:1px solid var(--line);border-radius:2px;padding:0 16px;min-height:44px;cursor:pointer;font-size:14px;transition:border-color .15s}
 .nav-actions{display:flex;align-items:center;gap:10px}
 .nav-call{min-height:44px;padding:0 16px;font-size:13px}
 @media (max-width:760px){.nav .nav-call{display:none}}
@@ -121,7 +121,7 @@ h2{margin:0;font-size:clamp(28px,4.2vw,46px);font-weight:800;font-stretch:115%;l
 .field input:focus,.field select:focus,.field textarea:focus{border-color:var(--red);outline:none}
 @media (max-width:900px){.filters{grid-template-columns:1fr 1fr}.filters .field:first-child{grid-column:1/-1}}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:26px}
-.chip{background:none;border:1px solid var(--line);border-radius:999px;padding:6px 16px;min-height:40px;font-size:14px;cursor:pointer;color:var(--muted);transition:border-color .15s,color .15s,background .15s}
+.chip{background:none;border:1px solid var(--line);border-radius:2px;padding:6px 16px;min-height:40px;font-size:14px;cursor:pointer;color:var(--muted);transition:border-color .15s,color .15s,background .15s}
 .chip:hover{border-color:var(--muted);color:var(--chalk)}
 .chip[aria-pressed="true"]{background:var(--chalk);color:var(--ink);border-color:var(--chalk)}
 .result-line{display:flex;align-items:center;gap:14px;flex-wrap:wrap;min-height:32px;color:var(--muted);font-size:14px;margin-bottom:14px;font-variant-numeric:tabular-nums}
@@ -569,3 +569,49 @@ html.lb-lock{overflow:hidden}
   :root[data-theme="light"] .menu-theme .sun{display:none}
   :root[data-theme="light"] .menu-theme .moon{display:block}
 }
+
+/* ---------- Sold cars ---------- */
+.badge.sold{background:var(--chalk);color:var(--ink)}
+.card.is-sold .stage img,.card.is-sold .stage svg{filter:grayscale(1);opacity:.55}
+.card.is-sold .card-body{opacity:.8}
+.price.sold-text{color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-size:20px}
+.grid-divider{margin:28px 0 4px;padding-top:24px;border-top:1px solid var(--line);font-size:20px;font-weight:800;font-stretch:110%}
+.check-inline{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;color:var(--chalk);font-size:14px}
+.check-inline input{width:18px;height:18px;margin:0;accent-color:var(--red)}
+.sold-banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 24px;margin:18px 0 6px;padding:18px 20px;border:1px solid var(--line);border-left:4px solid var(--red);background:var(--panel)}
+.sold-banner strong{display:block;font-size:18px;margin-bottom:4px}
+.sold-banner span{color:var(--body);max-width:60ch;display:block}
+body.car-sold .cp-price-num strong{color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+body.car-sold .gallery img,body.car-sold .g-drawing svg{filter:grayscale(1)}
+body.car-sold .cp-forms{grid-template-columns:minmax(0,640px)}
+
+/* Line icons used inside buttons */
+.ico{width:22px;height:22px;display:block}
+.ico-sm{width:14px;height:14px;display:inline-block;vertical-align:-2px}
+.g-nav .ico,.lb-nav .ico{width:26px;height:26px}
+.g-nav,.lb-nav{padding:0}
+.close .ico{width:20px;height:20px;margin:auto}
+.photo .tools .ico{width:18px;height:18px}
+.close{display:grid;place-items:center;padding:0;color:var(--chalk)}
+
+/* Home page FAQ */
+.faq-wrap{display:grid;grid-template-columns:1fr 1.4fr;gap:40px;align-items:start}
+@media (max-width:860px){.faq-wrap{grid-template-columns:1fr;gap:20px}}
+.faq-home{margin-top:0}
+.faq-wrap .lede a,.faq a{color:var(--chalk)}
+
+/* Privacy policy and terms */
+.legal{padding-block:48px 72px;max-width:760px}
+.legal .page-h{max-width:none}
+.legal-updated{color:var(--muted);font-size:14px;margin:12px 0 28px}
+.legal h2{font-size:20px;font-weight:800;font-stretch:108%;margin:34px 0 10px}
+.legal p,.legal li{color:var(--body);font-size:16px;line-height:1.65}
+.legal ul{padding-left:22px;display:grid;gap:8px;margin:0 0 12px}
+.legal a{color:var(--chalk)}
+/* 404 */
+.nf{padding-block:72px 96px}
+.nf-search{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-top:40px;max-width:560px}
+.nf-search .field{flex:1;min-width:220px}
+.nf-search .btn{min-height:46px}
+.hero-cta{flex:0 1 auto;max-width:100%}
+@media (max-width:560px){.hero-cta{width:100%}.hero-cta .btn{flex:1 1 auto}}

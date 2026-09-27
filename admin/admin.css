@@ -129,3 +129,37 @@ body{padding-bottom:40px}
 @media (max-width:700px){.row-actions{grid-column:1/-1}.row-actions .btn{flex:1}}
 
 .storage-warn{border:1px solid var(--red-hi);background:rgba(211,48,47,.1);padding:14px 16px;margin-bottom:20px;font-size:15px;line-height:1.5}
+
+/* Overview dashboard */
+.ov-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 20px;margin-bottom:6px}
+.ov-head .a-h{margin:0}
+.ov-updated{margin:0;color:var(--muted);font-size:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.live-dot{width:8px;height:8px;border-radius:50%;background:var(--good);flex:none}
+.ov-h{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--red-hi);font-weight:600;margin:26px 0 10px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.tile{background:var(--panel);border:1px solid var(--line);padding:16px 18px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.tile.attention{border-left:3px solid var(--red)}
+.t-label{color:var(--muted);font-size:13px}
+.t-value{font-size:30px;font-weight:800;font-stretch:110%;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.t-sub{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.ov-lists{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:26px 0 14px}
+@media (max-width:760px){.ov-lists{grid-template-columns:1fr}}
+.ov-list{background:var(--panel);border:1px solid var(--line);padding:16px 18px}
+.ov-list h2{font-size:15px;margin:0 0 10px}
+.ov-list ol{margin:0;padding-left:20px;display:grid;gap:8px}
+.ov-list li{padding-left:4px}
+.ov-list a{color:var(--chalk)}
+.ov-n{color:var(--muted);font-size:13px;margin-left:8px;font-variant-numeric:tabular-nums}
+.ov-list .pill{margin-left:6px}
+.linkbtn{background:none;border:0;padding:6px 0;color:var(--red-hi);cursor:pointer;text-decoration:underline;text-underline-offset:3px;font-size:14px}
+
+/* Car list: status filter and sold rows */
+.seg-filter{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 16px}
+.seg-filter button{min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:2px;background:none;color:var(--muted);font-size:14px;cursor:pointer}
+.seg-filter button:hover{color:var(--chalk);border-color:var(--muted)}
+.seg-filter button[aria-pressed="true"]{background:var(--chalk);color:var(--ink);border-color:var(--chalk)}
+.seg-filter .n{font-family:var(--mono);font-size:12px;margin-left:4px;color:inherit;opacity:.7}
+.pill.sold{border-color:var(--chalk);color:var(--chalk)}
+.car-row.is-sold .thumb img{filter:grayscale(1);opacity:.7}
+.row-actions{flex-wrap:wrap;justify-content:flex-end}
+.t-value.t-words{font-size:18px;font-weight:700;color:var(--muted);padding-block:6px}

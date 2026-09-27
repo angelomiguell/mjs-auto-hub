@@ -9,6 +9,7 @@ function monthly(price, down = Math.round(price * 0.1), apr = 12.9, term = 60){
   return r === 0 ? P / term : P * r / (1 - Math.pow(1 + r, -term));
 }
 const photos = c => Array.isArray(c.photos) ? c.photos.filter(Boolean) : [];
+const isSold = c => c && c.status === "sold";
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // Body styles, in the order shown on the site. "value" is what's stored on each car.
@@ -60,18 +61,20 @@ const bodyLabel = v => (BODY_TYPES.find(b=>b.value===v) || {label:v}).label;
 
 // One car card. href = where the card goes; heart = show the save button (stock page).
 function carCard(c, {href, heart = false, isSaved = false} = {}){
-  const pics = photos(c);
-  return `<article class="card" data-id="${esc(c.id)}">
+  const pics = photos(c), sold = isSold(c);
+  return `<article class="card${sold ? " is-sold" : ""}" data-id="${esc(c.id)}">
     <div class="stage">
       <span class="stock">#${esc(c.id)}</span>
-      ${c.tag ? `<span class="badge${c.tag==="Just in" ? "" : " alt"}">${esc(c.tag)}</span>` : ""}
+      ${sold ? `<span class="badge sold">Sold</span>` : c.tag ? `<span class="badge${c.tag==="Just in" ? "" : " alt"}">${esc(c.tag)}</span>` : ""}
       ${heart ? `<button class="heart" type="button" data-save="${esc(c.id)}" aria-pressed="${isSaved}" aria-label="Save ${esc(c.make)} ${esc(c.model)}">${HEART}</button>` : ""}
       ${pics.length ? `<img src="${esc(pics[0])}" alt="${esc(`${c.colorName} ${c.year} ${c.make} ${c.model}`)}" loading="lazy" decoding="async">${pics.length > 1 ? `<span class="photo-count">${pics.length} photos</span>` : ""}` : carSVG(c)}
     </div>
     <div class="card-body">
       <h3><small>${esc(c.year)} · ${esc(bodyLabel(c.body))}</small><a class="card-link" href="${esc(href || carUrl(c))}">${esc(`${c.make} ${c.model} ${c.trim || ""}`)}</a></h3>
       <div class="specs"><span>${kms(c.km)}</span>${c.drive ? `<span>${esc(c.drive)}</span>` : ""}${c.trans ? `<span>${esc(c.trans)}</span>` : ""}</div>
-      <div class="price-row"><span class="price">${fmt(c.price)}</span><span class="monthly">≈ ${fmt(weekly(monthly(c.price)))}/wk</span></div>
+      <div class="price-row">${sold
+        ? `<span class="price sold-text">Sold</span><span class="monthly">No longer available</span>`
+        : `<span class="price">${fmt(c.price)}</span><span class="monthly">about ${fmt(weekly(monthly(c.price)))}/wk</span>`}</div>
     </div>
   </article>`;
 }

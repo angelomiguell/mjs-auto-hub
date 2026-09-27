@@ -213,6 +213,30 @@ $("ask").addEventListener("submit", e=>{
   });
 });
 
+// ---------- Sold cars ----------
+// The page stays up so shared links still work, but booking, finance and the price come off.
+function showSold(){
+  document.body.classList.add("car-sold");
+  $("cpSoldBanner").hidden = false;
+  ["finance", "book"].forEach(id=>$(id).hidden = true);
+  document.querySelectorAll(".cp-calc-link, .cp-actions").forEach(el=>el.hidden = true);
+  $("aTopic").value = "Buying a car";
+  document.querySelector("#ask h2").textContent = "Want one like this?";
+  document.querySelector("#ask .fine").textContent = "Tell us what you’re looking for and your budget, and we’ll let you know when something similar comes in.";
+  $("aMsg").placeholder = "Something like this, under $20,000, automatic…";
+  const bar = document.querySelector(".mobile-bar a.primary");
+  if(bar) bar.href = "/contact#book";
+}
+
+// ---------- View count ----------
+// Adds one to this car's count for the admin dashboard; each browser counts once per car per day.
+function countView(){
+  const day = new Intl.DateTimeFormat("en-CA", {timeZone:"Pacific/Auckland"}).format(new Date());
+  const key = `mj-viewed-${car.id}`;
+  try { if(localStorage.getItem(key) === day) return; localStorage.setItem(key, day); } catch(e){}
+  fetch(`/api/views/${encodeURIComponent(car.id)}`, {method:"POST", keepalive:true}).catch(()=>{});
+}
+
 // ---------- Page ----------
 function showMissing(){
   $("carPage").hidden = true;
@@ -231,12 +255,14 @@ async function init(){
   if(location.pathname !== carUrl(car)) history.replaceState(null, "", carUrl(car) + location.search + location.hash);
 
   const name = `${car.year} ${car.make} ${car.model} ${car.trim || ""}`.trim();
-  document.title = `${name} · ${fmt(car.price)} · MJ's Auto Hub`;
+  const sold = isSold(car);
+  document.title = sold ? `Sold: ${name} · MJ's Auto Hub` : `${name} · ${fmt(car.price)} · MJ's Auto Hub`;
   $("cpCrumb").textContent = name;
-  $("cpEyebrow").textContent = [car.year, bodyLabel(car.body), car.origin, car.tag].filter(Boolean).join(" · ");
+  // The badge ("Just in" etc.) only makes sense while the car is for sale
+  $("cpEyebrow").textContent = [car.year, bodyLabel(car.body), car.origin, sold ? "" : car.tag].filter(Boolean).join(" · ");
   $("cpTitle").textContent = name;
-  $("cpPrice").textContent = fmt(car.price);
-  $("cpWeekly").textContent = `or about ${fmt(weekly(monthly(car.price)))}/wk*`;
+  $("cpPrice").textContent = sold ? "Sold" : fmt(car.price);
+  $("cpWeekly").textContent = sold ? "No longer available" : `or about ${fmt(weekly(monthly(car.price)))}/wk`;
   $("cpStock").textContent = car.id;
   $("cpNote").textContent = car.note || "Ask us about this car’s history, service records and extras.";
 
@@ -247,11 +273,12 @@ async function init(){
 
   drawGallery();
   drawSave();
-  initCalc(car.price);
+  if(sold) showSold(); else initCalc(car.price);
   $("carPage").removeAttribute("aria-busy");
+  countView();
 
-  // Similar cars: same body style first, then closest in price
-  const others = cars.filter(c=>c.id !== car.id)
+  // Similar cars still for sale: same body style first, then closest in price
+  const others = cars.filter(c=>c.id !== car.id && !isSold(c))
     .sort((a, b)=>(a.body !== car.body) - (b.body !== car.body) || Math.abs(a.price - car.price) - Math.abs(b.price - car.price))
     .slice(0, 3);
   if(others.length){

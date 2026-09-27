@@ -51,6 +51,19 @@ async function redis(...command){
   return data.result;
 }
 
+// Several commands in one request (Upstash /pipeline endpoint)
+async function redisPipeline(commands){
+  if (!commands.length) return [];
+  const res = await fetch(REDIS_URL.replace(/\/$/, "") + "/pipeline", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${REDIS_TOKEN}`, "Content-Type": "application/json" },
+    body: JSON.stringify(commands),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !Array.isArray(data)) throw new Error(`Redis pipeline failed: ${res.status}`);
+  return data.map(r => { if (r.error) throw new Error(`Redis: ${r.error}`); return r.result; });
+}
+
 // ---------- Local files ----------
 const file = name => path.join(DATA, `${name}.json`);
 async function readFile(name, fallback){
@@ -134,8 +147,51 @@ async function deletePhotos(paths){
   }
 }
 
+// ---------- Car page views: one count per car per day (New Zealand time) ----------
+// Only counts; no names, IP addresses or other personal details are stored.
+const nzDay = (date = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Pacific/Auckland" }).format(date); // YYYY-MM-DD
+function lastDays(n){
+  const days = [];
+  for (let i = 0; i < n; i++) days.push(nzDay(new Date(Date.now() - i * 86400000)));
+  return [...new Set(days)];
+}
+async function addView(carId){
+  const day = nzDay();
+  if (useRedis) {
+    await redisPipeline([["HINCRBY", KEY(`views:${day}`), carId, 1], ["EXPIRE", KEY(`views:${day}`), 60 * 60 * 24 * 400]]);
+    return;
+  }
+  if (process.env.VERCEL) return;   // no storage connected: skip quietly, it's only a count
+  return queued(async () => {
+    const views = await readFile("views", {});
+    views[day] = views[day] || {};
+    views[day][carId] = (views[day][carId] || 0) + 1;
+    await fs.writeFile(file("views"), JSON.stringify(views));
+  });
+}
+// Views per car over the last n days: { carId: count }
+async function getViews(n){
+  const days = lastDays(n), total = {};
+  let perDay;
+  if (useRedis) {
+    const results = await redisPipeline(days.map(d => ["HGETALL", KEY(`views:${d}`)]));
+    // Upstash returns HGETALL as a flat [field, value, field, value] list
+    perDay = results.map(r => {
+      const o = {};
+      if (Array.isArray(r)) for (let i = 0; i < r.length; i += 2) o[r[i]] = Number(r[i + 1]);
+      else if (r && typeof r === "object") for (const [k, v] of Object.entries(r)) o[k] = Number(v);
+      return o;
+    });
+  } else {
+    const views = await readFile("views", {});
+    perDay = days.map(d => views[d] || {});
+  }
+  for (const day of perDay) for (const [id, v] of Object.entries(day)) total[id] = (total[id] || 0) + v;
+  return total;
+}
+
 // Site settings (hours etc.) are part of the code, edited in data/site.json.
 // On Vercel it's loaded with require so the file is included; on your computer it's re-read so edits show straight away.
 const getSite = async () => process.env.VERCEL ? require("./data/site.json") : readFile("site", {});
 
-module.exports = { getCars, updateCars, addTo, getList, getSite, isPhoto, savePhoto, deletePhotos, EXT, useRedis, useBlob };
+module.exports = { getCars, updateCars, addTo, getList, getSite, addView, getViews, nzDay, isPhoto, savePhoto, deletePhotos, EXT, useRedis, useBlob };

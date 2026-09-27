@@ -23,13 +23,14 @@ function toast(msg, isErr){
 }
 
 // ---------- Tabs ----------
-const tabs = ["cars","leads","messages"];
+const tabs = ["overview","cars","leads","messages"];
 function showTab(name){
   tabs.forEach(t=>{
     $("tab-"+t).setAttribute("aria-selected", t===name);
     $("panel-"+t).hidden = t!==name;
   });
   try { sessionStorage.setItem("mj-admin-tab", name); } catch(e){}
+  if(name === "overview") setTimeout(loadMetrics);   // after the page script has finished loading
 }
 tabs.forEach(t=>$("tab-"+t).addEventListener("click", ()=>showTab(t)));
 try { const t = sessionStorage.getItem("mj-admin-tab"); if(tabs.includes(t)) showTab(t); } catch(e){}
@@ -43,38 +44,72 @@ async function loadCars(){
     $("carList").innerHTML = `<div class="empty-box">Couldn’t load cars. ${esc(err.message)}.</div>`;
   }
 }
+const isSold = c => c.status === "sold";
+let carFilter = "all";
+const FILTERS = {
+  all: () => true,
+  stock: c => !isSold(c) && !c.hidden,
+  sold: c => isSold(c),
+  hidden: c => c.hidden,
+};
 function renderCars(){
   const q = $("carSearch").value.trim().toLowerCase();
-  const list = cars.filter(c => !q || `${c.id} ${c.year} ${c.make} ${c.model} ${c.trim}`.toLowerCase().includes(q));
-  const live = cars.filter(c=>!c.hidden).length;
+  const list = cars.filter(FILTERS[carFilter]).filter(c => !q || `${c.id} ${c.year} ${c.make} ${c.model} ${c.trim}`.toLowerCase().includes(q));
   $("nCars").textContent = cars.length;
+  $("fAll").textContent = cars.length;
+  $("fStock").textContent = cars.filter(FILTERS.stock).length;
+  $("fSoldN").textContent = cars.filter(FILTERS.sold).length;
+  $("fHidden").textContent = cars.filter(FILTERS.hidden).length;
   if(!cars.length){
     $("carList").innerHTML = `<div class="empty-box">No cars yet. Press <strong>+ Add a car</strong> to list your first one.</div>`;
     return;
   }
-  $("carList").innerHTML = `<p class="muted" style="margin:0 0 4px">${live} on the website${cars.length-live ? ` · ${cars.length-live} hidden` : ""}</p>` + (list.length ? list.map(c=>{
+  const none = q ? `No cars match “${esc(q)}”.` : {stock:"No cars in stock.", sold:"No cars marked sold yet.", hidden:"No hidden cars."}[carFilter] || "No cars.";
+  $("carList").innerHTML = list.length ? list.map(c=>{
     const pic = (c.photos||[])[0];
-    const noPhotos = !pic;
-    return `<div class="car-row${c.hidden?" is-hidden":""}">
+    const sold = isSold(c);
+    return `<div class="car-row${c.hidden?" is-hidden":""}${sold?" is-sold":""}">
       <div class="thumb">${pic ? `<img src="${esc(pic)}" alt="" loading="lazy">` : `<span>No photos<br><i style="display:inline-block;width:28px;height:10px;margin-top:6px;background:${esc(c.color||"#888")}"></i></span>`}</div>
       <div>
         <h3>${esc(`${c.year} ${c.make} ${c.model} ${c.trim||""}`)}</h3>
         <div class="meta"><span>#${esc(c.id)}</span><span>${Number(c.km||0).toLocaleString("en-NZ")} km</span>
-          <span class="pill ${c.hidden?"off":"on"}">${c.hidden?"Hidden":"On website"}</span>
-          ${noPhotos?`<span class="pill warn">Needs photos</span>`:`<span>${c.photos.length} photo${c.photos.length>1?"s":""}</span>`}
-          ${c.featured?`<span class="pill feat">★ Home page</span>`:""}
+          ${sold ? `<span class="pill sold">Sold${c.soldAt ? ` ${esc(new Date(c.soldAt).toLocaleDateString("en-NZ",{timeZone:"Pacific/Auckland",day:"numeric",month:"short"}))}` : ""}</span>` : `<span class="pill on">In stock</span>`}
+          ${c.hidden?`<span class="pill off">Hidden</span>`:""}
+          ${!sold && !(c.photos||[]).length ? `<span class="pill warn">Needs photos</span>` : (c.photos||[]).length ? `<span>${c.photos.length} photo${c.photos.length>1?"s":""}</span>` : ""}
+          ${c.featured?`<span class="pill feat">Home page</span>`:""}
           ${c.tag?`<span class="pill">${esc(c.tag)}</span>`:""}</div>
       </div>
       <span class="price">${money(c.price)}</span>
       <div class="row-actions">
+        <button type="button" class="btn ghost" data-status="${esc(c.id)}" data-to="${sold ? "available" : "sold"}">${sold ? "Back in stock" : "Mark sold"}</button>
         ${c.hidden ? "" : `<a class="btn ghost" href="/car/${encodeURIComponent(c.id)}" target="_blank" rel="noopener">View</a>`}
         <button type="button" class="btn ghost" data-edit="${esc(c.id)}">Edit</button>
       </div>
     </div>`;
-  }).join("") : `<div class="empty-box">No cars match “${esc(q)}”.</div>`);
+  }).join("") : `<div class="empty-box">${none}</div>`;
+}
+$("carFilter").addEventListener("click", e=>{
+  const b = e.target.closest("[data-filter]"); if(!b) return;
+  carFilter = b.dataset.filter;
+  $("carFilter").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed", x === b));
+  renderCars();
+});
+// Mark sold / back in stock, with one tap
+async function setStatus(btn){
+  const id = btn.dataset.status, to = btn.dataset.to;
+  btn.disabled = true; btn.textContent = "Saving…";
+  try {
+    const saved = await api(`/api/admin/cars/${encodeURIComponent(id)}/status`, {method:"PATCH", headers:{"Content-Type":"application/json"}, body: JSON.stringify({status: to})});
+    cars = cars.map(c=>c.id === saved.id ? saved : c);
+    renderCars();
+    toast(to === "sold" ? `Marked ${saved.make} ${saved.model} as sold` : `${saved.make} ${saved.model} is back in stock`);
+    loadMetrics();
+  } catch(err){ toast(err.message, true); renderCars(); }
 }
 $("carSearch").addEventListener("input", renderCars);
 $("carList").addEventListener("click", e=>{
+  const st = e.target.closest("[data-status]");
+  if(st){ setStatus(st); return; }
   const b = e.target.closest("[data-edit]");
   if(b) openEditor(cars.find(c=>c.id===b.dataset.edit));
 });
@@ -93,6 +128,7 @@ function openEditor(car){
   if(!car){ form.elements.body.value = "Sedan"; form.elements.origin.value = "NZ New"; }
   if(car?.body === "Truck") form.elements.body.value = "Ute";
   $("f-show").checked = car ? !car.hidden : true;
+  $("f-status").value = isSold(car || {}) ? "sold" : "available";
   $("f-featured").checked = !!car?.featured;
   photos = [...(car?.photos || [])];
   $("edTitle").textContent = car ? `${car.year} ${car.make} ${car.model}` : "Add a car";
@@ -140,6 +176,7 @@ form.addEventListener("submit", async e=>{
   const body = Object.fromEntries(FIELDS.map(f=>[f, form.elements[f].value.trim()]));
   body.photos = photos;
   body.hidden = !$("f-show").checked;
+  body.status = $("f-status").value;
   body.featured = $("f-featured").checked;
   const btn = $("saveCar"); btn.disabled = true; btn.textContent = "Saving…";
   try {
@@ -152,6 +189,7 @@ form.addEventListener("submit", async e=>{
     renderCars();
     closeEditor(true);
     toast(editing ? `Saved ${saved.make} ${saved.model}` : `Added ${saved.make} ${saved.model} as #${saved.id}`);
+    loadMetrics();
   } catch(err){
     $("edErrors").innerHTML = `<div class="confirm" role="alert" style="border-color:var(--red-hi);background:rgba(211,48,47,.08)"><strong>Not saved.</strong> ${esc(err.message)}.</div>`;
     $("edErrors").focus();
@@ -181,6 +219,7 @@ $("delZone").addEventListener("click", async e=>{
       cars = cars.filter(c=>c.id!==editing.id);
       renderCars(); closeEditor(true);
       toast(`Deleted ${editing.make} ${editing.model}`);
+      loadMetrics();
     } catch(err){ toast(err.message, true); resetDelete(); }
   }
 });
@@ -192,10 +231,10 @@ function renderPhotos(){
     ${i===0?`<span class="cover">Main photo</span>`:""}
     <div class="tools">
       <span style="display:flex;gap:4px">
-        <button type="button" data-move="${i}" data-dir="-1" aria-label="Move photo ${i+1} earlier" ${i===0?"disabled":""}>←</button>
-        <button type="button" data-move="${i}" data-dir="1" aria-label="Move photo ${i+1} later" ${i===photos.length-1?"disabled":""}>→</button>
+        <button type="button" data-move="${i}" data-dir="-1" aria-label="Move photo ${i+1} earlier" ${i===0?"disabled":""}><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button type="button" data-move="${i}" data-dir="1" aria-label="Move photo ${i+1} later" ${i===photos.length-1?"disabled":""}><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </span>
-      <button type="button" data-remove="${i}" aria-label="Remove photo ${i+1}">✕</button>
+      <button type="button" data-remove="${i}" aria-label="Remove photo ${i+1}"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
     </div>
   </div>`).join("") + (renderPhotos.pending || "");
 }
@@ -287,6 +326,61 @@ async function checkStorage(){
   } catch(e){}
 }
 
+// ---------- Overview: live figures from the real data ----------
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+function tile(label, value, sub, attention){
+  const words = typeof value === "string" && !/^[$\d]/.test(value);   // e.g. "Not enough data yet"
+  return `<div class="tile${attention ? " attention" : ""}"><span class="t-label">${label}</span><strong class="t-value${words ? " t-words" : ""}">${value}</strong>${sub ? `<span class="t-sub">${sub}</span>` : ""}</div>`;
+}
+function carList(title, rows, unit, empty){
+  return `<div class="ov-list"><h2>${title}</h2>${rows.length
+    ? `<ol>${rows.map(r=>`<li><a href="/car/${encodeURIComponent(r.id)}" target="_blank" rel="noopener">${esc(r.name)}</a>${r.sold ? ` <span class="pill sold">Sold</span>` : ""}<span class="ov-n">${plural(r.count, unit)}</span></li>`).join("")}</ol>`
+    : `<p class="muted">${empty}</p>`}</div>`;
+}
+let metricsBusy = false;
+async function loadMetrics(){
+  if(metricsBusy) return;
+  metricsBusy = true;
+  try {
+    const m = await api("/api/admin/metrics");
+    const avgListed = m.stock.avgDaysListed === null ? "Not enough data yet" : plural(m.stock.avgDaysListed, "day");
+    const avgSell = m.sales.avgDaysToSell === null ? "Not enough data yet" : plural(m.sales.avgDaysToSell, "day");
+    $("ovBody").innerHTML = `
+      <h2 class="ov-h">Stock and sales</h2>
+      <div class="tiles">
+        ${tile("In stock", m.stock.inStock, `${money(m.stock.value)} total asking price`)}
+        ${tile("Sold this month", m.sales.thisMonth, m.sales.thisMonth ? `${money(m.sales.thisMonthValue)} in asking prices` : "None yet this month")}
+        ${tile("Sold in the last 30 days", m.sales.last30, `${m.sales.total} sold in total`)}
+        ${tile("Need photos", m.stock.needsPhotos, m.stock.needsPhotos ? "Cars in stock with no photos" : "Every car in stock has photos", m.stock.needsPhotos > 0)}
+      </div>
+      <h2 class="ov-h">Customers</h2>
+      <div class="tiles">
+        ${tile("Test-drive requests", m.leads.today, `today · ${m.leads.last7} in 7 days · ${m.leads.total} total`)}
+        ${tile("Messages", m.messages.today, `today · ${m.messages.last7} in 7 days · ${m.messages.total} total`)}
+        ${tile("Car page views", m.views.today, `today · ${m.views.last7} in 7 days`)}
+      </div>
+      <h2 class="ov-h">Time on the lot</h2>
+      <div class="tiles">
+        ${tile("Average time listed", avgListed, m.stock.avgDaysListed === null ? "Counted for cars added from now on" : `Across ${plural(m.stock.withListDate, "car")} in stock with a listing date`)}
+        ${tile("Average time to sell", avgSell, m.sales.avgDaysToSell === null ? "Shows once a car added from now on is sold" : `Across ${plural(m.sales.withDates, "sold car")}`)}
+      </div>
+      <div class="ov-lists">
+        ${carList("Most viewed, last 7 days", m.views.topCars, "view", "No car pages viewed yet this week.")}
+        ${carList("Most enquiries", m.topEnquired, "enquiry", "No bookings or messages about a specific car yet.")}
+      </div>
+      <p class="fine">Views count each browser once per car per day and don’t record who visited. Asking-price totals are the listed prices, not the final sale prices.</p>`;
+    const t = new Date(m.generatedAt).toLocaleTimeString("en-NZ", {timeZone:"Pacific/Auckland", hour:"numeric", minute:"2-digit", second:"2-digit"});
+    $("ovUpdated").textContent = `Updated ${t}. Refreshes every minute.`;
+  } catch(err){
+    $("ovUpdated").textContent = `Couldn’t update: ${err.message}.`;
+  } finally { metricsBusy = false; }
+}
+$("ovRefresh").addEventListener("click", ()=>{ loadMetrics(); loadInbox(); });
+// Keep figures and inbox counts current while the admin page is open and visible
+setInterval(()=>{ if(document.visibilityState === "visible"){ loadMetrics(); loadInbox(); } }, 60000);
+document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState === "visible"){ loadMetrics(); loadInbox(); } });
+
 checkStorage();
 loadCars();
+loadMetrics();
 loadInbox();

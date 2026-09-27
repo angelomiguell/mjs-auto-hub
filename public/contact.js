@@ -40,12 +40,13 @@ async function init(){
     const [site, cars] = await Promise.all([getSite(), getCars()]);
     CARS = cars;
     if(Array.isArray(site.hours)) showHours(site.hours);
-    const options = cars.map(c=>`<option value="${esc(c.id)}">${esc(`${c.year} ${c.make} ${c.model}`)} · ${fmt(c.price)}</option>`).join("");
+    const forSale = cars.filter(c=>!isSold(c));   // sold cars can't be booked
+    const options = forSale.map(c=>`<option value="${esc(c.id)}">${esc(`${c.year} ${c.make} ${c.model}`)} · ${fmt(c.price)}</option>`).join("");
     $("cCar").innerHTML += options;
     $("lCar").innerHTML += options;
     // /contact?car=MJ1041 preselects that car in both forms
     const pre = params.get("car");
-    if(pre && cars.some(c=>c.id===pre)){ $("cCar").value = pre; $("lCar").value = pre; }
+    if(pre && forSale.some(c=>c.id===pre)){ $("cCar").value = pre; $("lCar").value = pre; }
   } catch(e){ /* page still works without hours or the car list */ }
 }
 
