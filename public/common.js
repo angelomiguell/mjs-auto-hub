@@ -114,7 +114,8 @@ window.addEventListener("load", ()=>{
   const btn = document.createElement("button");
   btn.type = "button"; btn.className = "menu-btn";
   btn.setAttribute("aria-controls", "navLinks"); btn.setAttribute("aria-expanded", "false");
-  btn.innerHTML = `<span aria-hidden="true"></span>Menu`;
+  btn.innerHTML = `<span aria-hidden="true"></span><b class="menu-label">Menu</b>`;
+  btn.setAttribute("aria-label", "Menu");
   nav.querySelector(".wrap").appendChild(btn);
   const set = open => { nav.classList.toggle("menu-open", open); btn.setAttribute("aria-expanded", open); };
   btn.addEventListener("click", ()=>set(!nav.classList.contains("menu-open")));
