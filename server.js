@@ -9,9 +9,15 @@ const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
 const DATA = path.join(__dirname, "data");
 const LEADS_FILE = path.join(DATA, "leads.json");
 const MESSAGES_FILE = path.join(DATA, "messages.json");
+const CARS_FILE = path.join(DATA, "cars.json");
+const PHOTO_DIR = path.join(__dirname, "public", "cars");
 
 app.disable("x-powered-by");
-app.use(express.json({ limit: "10kb" }));
+// Public forms get a small JSON limit; the admin API sets its own.
+const smallJson = express.json({ limit: "10kb" });
+app.use((req, res, next) => req.path.startsWith("/api/admin/") ? next() : smallJson(req, res, next));
+// The stock page shares its name with the public/cars photo folder, so route it explicitly.
+app.get(["/cars", "/cars/"], (req, res) => res.sendFile(path.join(__dirname, "public", "cars.html")));
 app.use(express.static(path.join(__dirname, "public"), { extensions: ["html"] }));
 
 async function readJson(file, fallback) {
@@ -22,7 +28,7 @@ async function readJson(file, fallback) {
 // Cars and business info are read fresh on every request,
 // so edits to data/cars.json or data/site.json show up without a restart.
 app.get("/api/cars", async (req, res, next) => {
-  try { res.json(await readJson(path.join(DATA, "cars.json"), [])); } catch (err) { next(err); }
+  try { res.json((await readJson(CARS_FILE, [])).filter(c => !c.hidden)); } catch (err) { next(err); }
 });
 app.get("/api/site", async (req, res, next) => {
   try { res.json(await readJson(path.join(DATA, "site.json"), {})); } catch (err) { next(err); }
@@ -49,6 +55,17 @@ function appendTo(file, entry) {
   return job;
 }
 const saveLead = lead => appendTo(LEADS_FILE, lead);
+// Read-modify-write on a JSON file, in the same queue as appendTo.
+function updateJson(file, fallback, change) {
+  const job = writeQueue.then(async () => {
+    const data = await readJson(file, fallback);
+    const result = await change(data);
+    await fs.writeFile(file, JSON.stringify(data, null, 2) + "\n");
+    return result;
+  });
+  writeQueue = job.catch(() => {});
+  return job;
+}
 
 const clean = (v, max) => String(v ?? "").trim().slice(0, max);
 
@@ -111,7 +128,7 @@ app.post("/api/messages", rateLimit, async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// Staff page listing test-drive requests and messages. Only turned on when ADMIN_PASSWORD is set.
+// Admin area: manage cars and photos, read requests and messages. Only turned on when ADMIN_PASSWORD is set.
 function requireAdmin(req, res, next) {
   if (!ADMIN_PASSWORD) return res.status(404).send("Not found");
   const [scheme, encoded] = (req.headers.authorization || "").split(" ");
@@ -121,40 +138,137 @@ function requireAdmin(req, res, next) {
   res.set("WWW-Authenticate", 'Basic realm="MJs Auto Hub staff"').status(401).send("Password required");
 }
 
-const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const BODIES = ["Hatchback", "Sedan", "Station Wagon", "SUV", "Ute", "People Mover", "Coupe"];
+const ORIGINS = ["NZ New", "Import"];
+const PHOTO_PATH = /^\/cars\/[a-z0-9-]+\.(jpg|jpeg|png|webp)$/;
+class InputError extends Error {}
+// Text shown on the site: trimmed, length-capped, and without < > so it can't inject markup.
+const text = (v, max) => clean(v, max).replace(/[<>]/g, "");
+function int(v, name, min, max) {
+  const n = Number(String(v ?? "").replace(/[,$\s]/g, ""));
+  if (!Number.isInteger(n) || n < min || n > max) throw new InputError(`Check the ${name}`);
+  return n;
+}
+function carFromInput(b, existing = {}) {
+  const car = {
+    ...existing,
+    year: int(b.year, "year", 1950, 2100),
+    make: text(b.make, 40),
+    model: text(b.model, 40),
+    trim: text(b.trim, 40),
+    body: BODIES.includes(b.body) ? b.body : b.body === "Truck" ? "Ute" : "Sedan",
+    price: int(b.price, "price", 0, 10000000),
+    km: int(b.km, "kms", 0, 2000000),
+    color: /^#[0-9a-f]{6}$/i.test(b.color) ? b.color : "#b8bcc2",
+    colorName: text(b.colorName, 40),
+    engine: text(b.engine, 40),
+    trans: text(b.trans, 30),
+    drive: text(b.drive, 10),
+    econ: text(b.econ, 30),
+    owners: b.owners === "" || b.owners == null ? 1 : int(b.owners, "number of owners", 0, 20),
+    origin: ORIGINS.includes(b.origin) ? b.origin : "NZ New",
+    tag: text(b.tag, 20),
+    note: text(b.note, 1500),
+    photos: Array.isArray(b.photos) ? b.photos.filter(p => PHOTO_PATH.test(p)).slice(0, 30) : [],
+    hidden: !!b.hidden,
+    featured: !!b.featured,
+  };
+  if (!car.make) throw new InputError("Enter the make, like Toyota");
+  if (!car.model) throw new InputError("Enter the model, like Corolla");
+  if (!car.tag) delete car.tag;
+  if (!car.featured) delete car.featured;
+  return car;
+}
+async function deletePhotos(paths) {
+  for (const p of paths) {
+    if (!PHOTO_PATH.test(p)) continue;
+    await fs.unlink(path.join(PHOTO_DIR, path.basename(p))).catch(() => {});
+  }
+}
 
-app.get("/admin", requireAdmin, async (req, res, next) => {
+const admin = express.Router();
+admin.use(requireAdmin);
+
+admin.get("/api/admin/cars", async (req, res, next) => {
+  try { res.json(await readJson(CARS_FILE, [])); } catch (err) { next(err); }
+});
+
+admin.post("/api/admin/cars", express.json({ limit: "50kb" }), async (req, res, next) => {
   try {
-    const leads = (await readJson(LEADS_FILE, [])).slice().reverse();
-    const messages = (await readJson(MESSAGES_FILE, [])).slice().reverse();
-    const when = d => esc(new Date(d).toLocaleString("en-NZ", { timeZone: "Pacific/Auckland" }));
-    const msgRows = messages.map(m => `<tr>
-      <td>${when(m.receivedAt)}</td><td>${esc(m.name)}</td>
-      <td>${esc(m.phone)}${m.phone && m.email ? "<br>" : ""}${esc(m.email)}</td>
-      <td>${esc(m.topic)}${m.car ? "<br>" + esc(m.car) : ""}</td><td>${esc(m.method)}</td><td>${esc(m.message)}</td></tr>`).join("");
-    const rows = leads.map(l => `<tr>
-      <td>${esc(new Date(l.receivedAt).toLocaleString("en-NZ", { timeZone: "Pacific/Auckland" }))}</td>
-      <td>${esc(l.name)}</td><td>${esc(l.phone)}</td><td>${esc(l.car || "Not sure yet")}</td>
-      <td>${esc(l.date || "Any day")} · ${esc(l.time)}</td><td>${esc(l.message)}</td></tr>`).join("");
-    res.send(`<!doctype html><html lang="en-NZ"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Requests and messages · MJ's Auto Hub</title>
-<style>body{font-family:system-ui,sans-serif;background:#0c0c0c;color:#f4f2ef;margin:0;padding:24px 16px}h1{font-size:22px;margin:0 0 16px}
-.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:10px;border-bottom:1px solid #2b2727;vertical-align:top}
-th{color:#a09a97;font-weight:500;text-transform:uppercase;font-size:12px;letter-spacing:.1em}p{color:#a09a97}</style></head>
-<body><h1>Test-drive requests (${leads.length})</h1>
-${leads.length ? `<div class="wrap"><table><thead><tr><th>Received</th><th>Name</th><th>Phone</th><th>Car</th><th>When</th><th>Message</th></tr></thead><tbody>${rows}</tbody></table></div>` : "<p>No requests yet.</p>"}
-<h1 style="margin-top:40px">Messages (${messages.length})</h1>
-${messages.length ? `<div class="wrap"><table><thead><tr><th>Received</th><th>Name</th><th>Contact</th><th>About</th><th>Reply by</th><th>Message</th></tr></thead><tbody>${msgRows}</tbody></table></div>` : "<p>No messages yet.</p>"}
-</body></html>`);
+    const car = await updateJson(CARS_FILE, [], cars => {
+      const nums = cars.map(c => +String(c.id).replace(/\D/g, "")).filter(Number.isFinite);
+      const id = "MJ" + (Math.max(1000, ...nums) + 1);
+      const newest = Math.min(0, ...cars.map(c => Number(c.added) || 0));
+      const car = { id, ...carFromInput(req.body || {}), added: newest - 1 };
+      cars.unshift(car);
+      return car;
+    });
+    res.status(201).json(car);
   } catch (err) { next(err); }
 });
 
+admin.put("/api/admin/cars/:id", express.json({ limit: "50kb" }), async (req, res, next) => {
+  try {
+    let removed = [];
+    const car = await updateJson(CARS_FILE, [], cars => {
+      const i = cars.findIndex(c => c.id === req.params.id);
+      if (i < 0) throw new InputError("That car no longer exists. Refresh the page");
+      const updated = carFromInput(req.body || {}, cars[i]);
+      removed = (cars[i].photos || []).filter(p => !updated.photos.includes(p));
+      cars[i] = updated;
+      return updated;
+    });
+    await deletePhotos(removed);
+    res.json(car);
+  } catch (err) { next(err); }
+});
+
+admin.delete("/api/admin/cars/:id", async (req, res, next) => {
+  try {
+    const car = await updateJson(CARS_FILE, [], cars => {
+      const i = cars.findIndex(c => c.id === req.params.id);
+      if (i < 0) throw new InputError("That car no longer exists. Refresh the page");
+      return cars.splice(i, 1)[0];
+    });
+    await deletePhotos(car.photos || []);
+    res.json({ ok: true });
+  } catch (err) { next(err); }
+});
+
+// Photos are resized in the browser, then sent as a raw image body.
+const PHOTO_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+admin.post("/api/admin/photos", express.raw({ type: Object.keys(PHOTO_TYPES), limit: "12mb" }), async (req, res, next) => {
+  try {
+    const ext = PHOTO_TYPES[req.headers["content-type"]];
+    if (!ext || !Buffer.isBuffer(req.body) || !req.body.length) throw new InputError("Upload a JPEG, PNG or WebP photo");
+    await fs.mkdir(PHOTO_DIR, { recursive: true });
+    const name = `${Date.now().toString(36)}-${crypto.randomBytes(4).toString("hex")}.${ext}`;
+    await fs.writeFile(path.join(PHOTO_DIR, name), req.body);
+    res.status(201).json({ path: "/cars/" + name });
+  } catch (err) { next(err); }
+});
+
+admin.get("/api/admin/inbox", async (req, res, next) => {
+  try {
+    res.json({
+      leads: (await readJson(LEADS_FILE, [])).slice().reverse(),
+      messages: (await readJson(MESSAGES_FILE, [])).slice().reverse(),
+    });
+  } catch (err) { next(err); }
+});
+
+admin.use("/admin", express.static(path.join(__dirname, "admin")));
+app.use(admin);
+
 app.use((err, req, res, next) => {
+  if (err instanceof InputError) return res.status(400).json({ error: err.message });
+  if (err.type === "entity.too.large") return res.status(413).json({ error: "That file is too big" });
   console.error(err);
   res.status(500).json({ error: "Something went wrong on our end" });
 });
 
 app.listen(PORT, () => {
   console.log(`MJ's Auto Hub running at http://localhost:${PORT}`);
-  if (!ADMIN_PASSWORD) console.log("Staff page /admin is off. Set ADMIN_PASSWORD to turn it on.");
+  if (ADMIN_PASSWORD) console.log(`Admin: http://localhost:${PORT}/admin`);
+  else console.log("Admin area /admin is off. Set ADMIN_PASSWORD to turn it on.");
 });

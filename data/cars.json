@@ -6,7 +6,7 @@
     "model": "Corolla",
     "trim": "GX",
     "body": "Sedan",
-    "price": 16990,
+    "price": 150000,
     "km": 84200,
     "color": "#b8bcc2",
     "colorName": "Silver Metallic",
@@ -18,7 +18,11 @@
     "origin": "NZ New",
     "added": 1,
     "tag": "NZ New",
-    "note": "One owner from new, full service history. New front brake pads at inspection. WOF and rego current."
+    "note": "One owner from new, full service history. New front brake pads at inspection. WOF and rego current.",
+    "photos": [
+      "/cars/mujpk1fq-ba02ea41.jpg"
+    ],
+    "hidden": false
   },
   {
     "id": "MJ1038",
@@ -46,7 +50,7 @@
     "make": "Toyota",
     "model": "Hilux",
     "trim": "SR5",
-    "body": "Truck",
+    "body": "Ute",
     "price": 38990,
     "km": 112300,
     "color": "#8f1f1c",
@@ -150,7 +154,7 @@
     "make": "Ford",
     "model": "Ranger",
     "trim": "XLT",
-    "body": "Truck",
+    "body": "Ute",
     "price": 36990,
     "km": 88900,
     "color": "#2a2b2d",

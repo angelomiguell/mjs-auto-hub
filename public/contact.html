@@ -35,13 +35,13 @@
   <div class="wrap">
     <a class="brand" href="/" aria-label="MJ's Auto Hub home"><b>MJ’S</b><span>AUTO HUB</span></a>
     <ul>
-      <li><a href="/#inventory">Inventory</a></li>
-      <li><a href="/#why">Why MJ’s</a></li>
-      <li><a href="/#finance">Finance</a></li>
+      <li><a href="/cars">Our stock</a></li>
+      <li><a href="/finance">Finance</a></li>
+      <li><a href="/why">Why MJ’s</a></li>
       <li><a href="/contact" aria-current="page">Contact</a></li>
     </ul>
     <div class="nav-actions">
-      <a class="btn nav-call" href="/#visit">Book a test drive</a>
+    <a class="btn nav-call" href="/contact#book">Book a test drive</a>
     </div>
   </div>
 </nav>
@@ -84,7 +84,7 @@
         <p class="big">Avondale, Auckland 0602</p>
         <p>Viewings by appointment, so the car you want is ready when you arrive. <span id="todayHours"></span></p>
         <div class="cta">
-          <a class="btn" href="/#visit">Book a test drive</a>
+          <a class="btn" href="#book">Book a test drive</a>
           <a class="btn ghost" href="https://www.google.com/maps/search/?api=1&amp;query=Avondale%2C%20Auckland%200602" target="_blank" rel="noopener">Directions</a>
         </div>
       </div>
@@ -92,7 +92,40 @@
   </div>
 </section>
 
-<section class="sec band" id="message">
+<section class="sec band" id="book">
+  <div class="wrap two">
+    <div>
+      <p class="eyebrow">Book a test drive</p>
+      <h2>Pick a car and a time</h2>
+      <p class="lede">Tell us which car and when suits you. We’ll call to confirm and have the car ready when you arrive.</p>
+      <dl class="visit-dl">
+        <dt>Location</dt><dd>Avondale, Auckland 0602</dd>
+        <dt>Phone</dt><dd><a href="tel:0225294271">022 529 4271</a></dd>
+        <dt>Viewings</dt><dd>By appointment. Call, text or book here.</dd>
+      </dl>
+    </div>
+    <form class="form" id="leadForm" novalidate>
+      <div class="row">
+        <div class="field"><label for="lName">Name</label><input id="lName" required autocomplete="name" placeholder="Your name" aria-describedby="lNameErr"><p class="err" id="lNameErr" hidden>Enter your name</p></div>
+        <div class="field"><label for="lPhone">Phone</label><input id="lPhone" type="tel" required autocomplete="tel" inputmode="tel" placeholder="021 123 4567" aria-describedby="lPhoneErr"><p class="err" id="lPhoneErr" hidden>Enter a phone number we can call, like 021 123 4567</p></div>
+      </div>
+      <div class="field">
+        <label for="lCar">Car you’re interested in</label>
+        <select id="lCar"><option value="">Not sure yet</option></select>
+      </div>
+      <div class="row">
+        <div class="field"><label for="lDate">Preferred day</label><input id="lDate" type="date"></div>
+        <div class="field"><label for="lTime">Time</label>
+          <select id="lTime"><option>Morning</option><option>Midday</option><option>Afternoon</option><option>Evening</option></select></div>
+      </div>
+      <div class="field"><label for="lMsg">Anything else?</label><textarea id="lMsg" rows="3" placeholder="Trade-in details, financing questions…"></textarea></div>
+      <button class="btn" type="submit">Request test drive</button>
+      <div id="formMsg" aria-live="polite"></div>
+    </form>
+  </div>
+</section>
+
+<section class="sec" id="message">
   <div class="wrap two">
     <div>
       <p class="eyebrow">Send a message</p>
@@ -102,7 +135,7 @@
         <h3>Common questions</h3>
         <details>
           <summary>Can I get finance?</summary>
-          <p>Yes. We work with NZ finance companies, including for first-time buyers and people rebuilding their credit. Try the <a href="/#finance">payment calculator</a> for a weekly estimate.</p>
+          <p>Yes. We work with NZ finance companies, including for first-time buyers and people rebuilding their credit. Try the <a href="/finance#calculator">payment calculator</a> for a weekly estimate.</p>
         </details>
         <details>
           <summary>Do you take trade-ins?</summary>
@@ -114,7 +147,7 @@
         </details>
         <details>
           <summary>Do I need an appointment?</summary>
-          <p>Viewings are by appointment, so call, text or <a href="/#visit">book a test drive</a> and we’ll have the car ready.</p>
+          <p>Viewings are by appointment, so call, text or <a href="#book">book a test drive</a> and we’ll have the car ready.</p>
         </details>
       </div>
     </div>
@@ -173,9 +206,9 @@
 </section>
 
 <div class="mobile-bar" aria-label="Quick actions">
-  <a href="/#inventory">Cars</a>
+  <a href="/cars">Our stock</a>
   <a href="tel:0225294271">Call 022 529 4271</a>
-  <a href="/#visit" class="primary">Test drive</a>
+  <a href="/contact#book" class="primary">Test drive</a>
 </div>
 
 <footer>
@@ -204,12 +237,16 @@
         </div>
       </div>
     </div>
+    <nav class="foot-nav" aria-label="Footer">
+      <a href="/cars">Our stock</a><a href="/finance">Finance</a><a href="/why">Why MJ’s</a><a href="/contact">Contact</a><a href="/contact#book">Book a test drive</a>
+    </nav>
     <div class="foot-base">
       <span><b style="color:var(--chalk);font-stretch:118%">MJ’S</b> <span style="color:var(--red-hi);font-stretch:118%">AUTO HUB</span> · Quality used cars</span>
       <span>© 2026 MJ’s Auto Hub · Avondale, Auckland</span>
     </div>
   </div>
 </footer>
+<script src="/common.js"></script>
 <script src="/contact.js"></script>
 </body>
 </html>

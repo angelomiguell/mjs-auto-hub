@@ -11,19 +11,40 @@ npm start
 
 Then open http://localhost:3000.
 
-## Staff page
+## Pages
 
-Set a password to see test-drive requests and Contact page messages at `/admin`:
+| Address | Page | Files |
+|---|---|---|
+| `/` | Home: search, body types, highlighted cars, finance | `public/index.html`, `public/home.js` |
+| `/cars` | Our stock, with filters (e.g. `/cars?body=SUV&max=20000`) | `public/cars.html`, `public/cars.js` |
+| `/finance` | Finance and payment calculator (`/finance?price=16990`) | `public/finance.html`, `public/finance.js` |
+| `/why` | Why MJ’s | `public/why.html` |
+| `/contact` | Contact, **book a test drive** (`#book`) and messages (`#message`) | `public/contact.html`, `public/contact.js` |
+
+`public/common.js` and `public/styles.css` are shared by every page. The menu, footer and hours are the same on each page, so change them in all five HTML files.
+
+**Highlighted cars:** tick *Highlight on the home page* on a car in the admin area. Up to 6 show; if none are ticked, the newest arrivals show.
+
+## Admin area
+
+Set a password to manage cars and read test-drive requests and Contact page messages at `/admin`:
 
 ```bash
 ADMIN_PASSWORD=choose-a-password npm start
 ```
 
-Sign in with any username and that password. Without `ADMIN_PASSWORD` the page is off.
+Sign in with any username and that password. Without `ADMIN_PASSWORD` the admin area is off.
+
+In the admin area you can:
+
+- **Add, edit and delete cars**: price, kms, name, description, specs and the badge on the card.
+- **Add photos**: drag them in or pick them. They're shrunk to 1600px and saved in `public/cars/`. The first photo is the main one; use the arrows to reorder.
+- **Hide a car** without deleting it (untick *Show on the website*), for example once it's sold.
+- **Read test-drive requests and messages** in their own tabs.
 
 ## Editing the site
 
-- **Cars:** `data/cars.json`. Add, remove or edit cars. Changes show on the next page load, no restart needed.
+- **Cars:** use the admin area. They're stored in `data/cars.json`.
 - **Car photos:** put the photos in `public/cars/`, then list them on the car in `data/cars.json`, first photo first:
   `"photos": ["/cars/MJ1041-1.jpg", "/cars/MJ1041-2.jpg"]`. Cars without photos show a drawing in the car's colour instead. Landscape photos around 1600px wide work best.
 - **Sharing a car:** every car has its own link, like `https://your-site/#car-MJ1041`. The Share button in each car's popup copies it.

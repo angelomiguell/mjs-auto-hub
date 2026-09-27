@@ -9,7 +9,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="MJ's Auto Hub">
 <meta property="og:title" content="MJ's Auto Hub · Used cars in Avondale, Auckland">
-<meta property="og:description" content="Inspected, PPSR checked used cars with current WOF and rego. Browse the lot, work out your weekly payment and book a test drive.">
+<meta property="og:description" content="MJ's Auto Hub – quality used cars in Avondale, Auckland. Inspected, PPSR checked, with current WOF and rego.">
 <meta property="og:locale" content="en_NZ">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230c0c0c'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='Arial' font-weight='900' font-size='15' fill='%23f4f2ef'%3EMJ%3C/text%3E%3Crect x='6' y='25' width='20' height='3' fill='%23d3302f'/%3E%3C/svg%3E">
 <script type="application/ld+json">
@@ -33,20 +33,15 @@
 <body>
 <nav class="nav" aria-label="Main">
   <div class="wrap">
-    <a class="brand" href="#top" aria-label="MJ's Auto Hub home"><b>MJ’S</b><span>AUTO HUB</span></a>
+    <a class="brand" href="/" aria-label="MJ's Auto Hub home"><b>MJ’S</b><span>AUTO HUB</span></a>
     <ul>
-      <li><a href="#inventory">Inventory</a></li>
-      <li><a href="#why">Why MJ’s</a></li>
-      <li><a href="#finance">Finance</a></li>
-      <li><a href="#visit">Visit</a></li>
+      <li><a href="/cars">Our stock</a></li>
+      <li><a href="/finance">Finance</a></li>
+      <li><a href="/why">Why MJ’s</a></li>
       <li><a href="/contact">Contact</a></li>
     </ul>
     <div class="nav-actions">
-    <a class="btn nav-call" href="#visit">Book a test drive</a>
-    <button class="saved-btn" id="savedBtn" type="button">
-      <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.4C.9 8.2 3.3 4.5 7 4.5c2.1 0 3.6 1.2 5 3 1.4-1.8 2.9-3 5-3 3.7 0 6.1 3.7 4.6 7.1C19.5 16.4 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="2"/></svg>
-      Saved <span class="count" id="savedCount">0</span>
-    </button>
+    <a class="btn nav-call" href="/contact#book">Book a test drive</a>
     </div>
   </div>
 </nav>
@@ -60,21 +55,21 @@
     <h1><b>MJ’S</b> <span>AUTO HUB</span></h1>
     <p class="tagline">Quality used cars</p>
     <div class="hero-row">
-      <p>Quality used cars in Avondale, Auckland. Every car is inspected, PPSR checked for money owing, and sold with a current WOF and rego. Browse what’s in stock, work out your weekly payment, and book a test drive.</p>
-      <a class="btn ghost" href="#visit">Book a test drive</a>
+      <p>Quality used cars in Avondale, Auckland. Every car is inspected, PPSR checked for money owing, and sold with a current WOF and rego. Browse what’s in stock, work out your weekly payment, and come for a test drive.</p>
+      <a class="btn ghost" href="/cars">Browse all stock</a>
     </div>
-    <form class="hero-search" id="heroSearch" role="search" aria-label="Find a car">
+    <form class="hero-search" id="heroSearch" role="search" aria-label="Find a car" action="/cars" method="get">
       <div class="field">
         <label for="hsQ">What are you looking for?</label>
-        <input id="hsQ" type="search" placeholder="Try Hilux, hybrid, or Aqua" autocomplete="off">
+        <input id="hsQ" name="q" type="search" placeholder="Try Hilux, hybrid, or Aqua" autocomplete="off">
       </div>
       <div class="field">
         <label for="hsBody">Body style</label>
-        <select id="hsBody"><option value="All">Any style</option><option>Sedan</option><option>SUV</option><option>Truck</option><option>Coupe</option><option>Hatchback</option></select>
+        <select id="hsBody" name="body"><option value="">Any style</option><option>Hatchback</option><option>Sedan</option><option>Station Wagon</option><option>SUV</option><option>Ute</option><option value="People Mover">People Mover/Van</option><option>Coupe</option></select>
       </div>
       <div class="field">
         <label for="hsPrice">Budget</label>
-        <select id="hsPrice"><option value="">Any budget</option><option value="10000">Under $10,000</option><option value="15000">Under $15,000</option><option value="20000">Under $20,000</option><option value="30000">Under $30,000</option><option value="40000">Under $40,000</option></select>
+        <select id="hsPrice" name="max"><option value="">Any budget</option><option value="10000">Under $10,000</option><option value="15000">Under $15,000</option><option value="20000">Under $20,000</option><option value="30000">Under $30,000</option><option value="40000">Under $40,000</option></select>
       </div>
       <button class="btn" type="submit" id="hsBtn">Show cars</button>
     </form>
@@ -87,62 +82,24 @@
   </div>
 </header>
 
-<section id="inventory" class="sec">
+<section class="sec" id="search-vehicles" aria-labelledby="svTitle">
+  <div class="wrap">
+    <h2 class="center-h" id="svTitle">Search our vehicles</h2>
+    <div class="body-tiles" id="bodyTiles"></div>
+    <div class="center"><a class="btn" href="/cars">Search our stock</a></div>
+  </div>
+</section>
+
+<section class="sec band" aria-labelledby="featTitle">
   <div class="wrap">
     <div class="sec-head">
       <div>
-        <p class="eyebrow">On the lot</p>
-        <h2>Current inventory</h2>
+        <p class="eyebrow">Highlighted cars</p>
+        <h2 id="featTitle">Picked from the lot</h2>
       </div>
-      <span class="note">Prices in NZD · sample listings</span>
+      <a class="btn ghost" href="/cars">See all stock</a>
     </div>
-
-    <div class="filters">
-      <div class="field">
-        <label for="q">Search</label>
-        <input id="q" type="search" placeholder="Make, model, or stock #">
-      </div>
-      <div class="field">
-        <label for="fMake">Make</label>
-        <select id="fMake"><option value="">All makes</option></select>
-      </div>
-      <div class="field">
-        <label for="fPrice">Max price</label>
-        <select id="fPrice">
-          <option value="">Any price</option>
-          <option value="10000">Under $10,000</option>
-          <option value="15000">Under $15,000</option>
-          <option value="20000">Under $20,000</option>
-          <option value="30000">Under $30,000</option>
-          <option value="40000">Under $40,000</option>
-        </select>
-      </div>
-      <div class="field">
-        <label for="fMiles">Max kms</label>
-        <select id="fMiles">
-          <option value="">Any kms</option>
-          <option value="60000">Under 60,000 km</option>
-          <option value="100000">Under 100,000 km</option>
-          <option value="150000">Under 150,000 km</option>
-        </select>
-      </div>
-      <div class="field">
-        <label for="fSort">Sort</label>
-        <select id="fSort">
-          <option value="new">Newest arrivals</option>
-          <option value="priceAsc">Price: low to high</option>
-          <option value="priceDesc">Price: high to low</option>
-          <option value="km">Lowest kms</option>
-          <option value="year">Newest year</option>
-        </select>
-      </div>
-    </div>
-    <div class="chips" id="bodyChips" role="group" aria-label="Body style"></div>
-    <div class="result-line"><span id="resultLine" aria-live="polite"></span><button type="button" class="linkbtn" id="clearFilters" hidden>Clear filters</button></div>
-    <div class="grid" id="grid" aria-busy="true">
-      <div class="card skeleton" aria-hidden="true"><div class="stage"></div><div class="card-body"><i></i><i></i><i></i></div></div>
-      <div class="card skeleton" aria-hidden="true"><div class="stage"></div><div class="card-body"><i></i><i></i><i></i></div></div>
-      <div class="card skeleton" aria-hidden="true"><div class="stage"></div><div class="card-body"><i></i><i></i><i></i></div></div>
+    <div class="grid" id="featured" aria-busy="true">
       <div class="card skeleton" aria-hidden="true"><div class="stage"></div><div class="card-body"><i></i><i></i><i></i></div></div>
       <div class="card skeleton" aria-hidden="true"><div class="stage"></div><div class="card-body"><i></i><i></i><i></i></div></div>
       <div class="card skeleton" aria-hidden="true"><div class="stage"></div><div class="card-body"><i></i><i></i><i></i></div></div>
@@ -150,108 +107,31 @@
   </div>
 </section>
 
-<section id="why" class="sec">
-  <div class="wrap">
-    <p class="eyebrow">Why MJ’s</p>
-    <h2 style="margin-bottom:30px">Straight answers, cars we’d drive ourselves</h2>
-    <div class="promise">
-      <div>
-        <h3>Inspected before it’s listed</h3>
-        <p>A 150-point check covering brakes, tyres, fluids, electrics and underbody, plus a current WOF. Anything that fails gets fixed or the car doesn’t go on the lot.</p>
-      </div>
-      <div>
-        <h3>PPSR and odometer checked</h3>
-        <p>Every car is checked for money owing, stolen status and odometer history before it’s listed. Ask for the report on any car and we’ll hand it over.</p>
-      </div>
-      <div>
-        <h3>Price on the windshield is the price</h3>
-        <p>No surprise add-ons when you sign. You’re also covered by the Consumer Guarantees Act on every car we sell.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section id="finance" class="sec band">
-  <div class="wrap two">
+<section class="sec" aria-labelledby="finTitle">
+  <div class="wrap fin-teaser">
     <div>
-      <p class="eyebrow">Financing</p>
-      <h2>Know your weekly payment before you visit</h2>
-      <p class="lede">We work with NZ finance companies to find a rate that fits, including first-time buyers and people rebuilding their credit. Trade-ins are welcome and count toward your deposit.</p>
-      <p class="fine">Estimates only. Your actual rate depends on credit approval and lender criteria. Lender establishment and PPSR fees are not included.</p>
+      <p class="eyebrow">We provide finance</p>
+      <h2 id="finTitle">Drive away from <span id="finFrom">$40</span> a week</h2>
+      <p class="lede">We work with NZ finance companies to find a rate that fits your budget, including first-time buyers and people rebuilding their credit.</p>
+      <div class="cta" style="margin-top:22px">
+        <a class="btn" href="/finance">Work out your payment</a>
+        <a class="btn ghost" href="/contact?topic=Finance#message">Ask about finance</a>
+      </div>
+      <p class="fine" style="margin-top:14px">Based on our lowest-priced car with a 10% deposit over 60 months at 12.9%. Estimate only; subject to lender approval.</p>
     </div>
-    <form class="calc" id="calc" aria-label="Payment calculator">
-      <div class="field">
-        <label for="cPrice">Vehicle price <span class="range-val" id="cPriceV"></span></label>
-        <input id="cPrice" type="range" min="5000" max="60000" step="100" value="18990">
-      </div>
-      <div class="field">
-        <label for="cDown">Deposit + trade-in <span class="range-val" id="cDownV"></span></label>
-        <input id="cDown" type="range" min="0" max="25000" step="250" value="3000">
-      </div>
-      <div class="row">
-        <div class="field">
-          <label for="cApr">Interest rate %</label>
-          <input id="cApr" type="number" min="0" max="30" step="0.1" value="12.9">
-        </div>
-        <div class="field">
-          <label for="cTerm">Term</label>
-          <select id="cTerm">
-            <option value="36">36 months</option>
-            <option value="48">48 months</option>
-            <option value="60" selected>60 months</option>
-            <option value="72">72 months</option>
-          </select>
-        </div>
-      </div>
-      <div class="out">
-        <small>Estimated weekly<br><span id="cMonth"></span></small>
-        <strong id="cOut">$0</strong>
-      </div>
-      <div class="fine" id="cFine"></div>
-    </form>
-  </div>
-</section>
-
-<section id="visit" class="sec band">
-  <div class="wrap two">
-    <div class="visit">
-      <p class="eyebrow">Visit the lot</p>
-      <h2 style="margin-bottom:24px">Book a test drive</h2>
-      <dl>
-        <dt>Location</dt><dd>Avondale, Auckland 0602</dd>
-        <dt>Phone</dt><dd><a href="tel:0225294271" id="phoneTxt">022 529 4271</a> <button type="button" class="chip" id="copyPhone" style="margin-left:8px;padding:3px 10px">Copy</button></dd>
-        <dt>Facebook</dt><dd><a href="https://www.facebook.com/profile.php?id=61590608265366" target="_blank" rel="noopener">MJ’s Auto Hub on Facebook</a></dd>
-        <dt>Viewings</dt><dd>By appointment. Call, text or message us on Facebook.</dd>
-      </dl>
-      <div class="cta" style="margin-top:24px">
-        <a class="btn" href="https://www.facebook.com/profile.php?id=61590608265366" target="_blank" rel="noopener">Message us on Facebook</a>
-      </div>
-    </div>
-    <form class="form" id="leadForm" novalidate>
-      <div class="row">
-        <div class="field"><label for="lName">Name</label><input id="lName" required autocomplete="name" placeholder="Your name" aria-describedby="lNameErr"><p class="err" id="lNameErr" hidden>Enter your name</p></div>
-        <div class="field"><label for="lPhone">Phone</label><input id="lPhone" type="tel" required autocomplete="tel" inputmode="tel" placeholder="021 123 4567" aria-describedby="lPhoneErr"><p class="err" id="lPhoneErr" hidden>Enter a phone number we can call, like 021 123 4567</p></div>
-      </div>
-      <div class="field">
-        <label for="lCar">Car you’re interested in</label>
-        <select id="lCar"><option value="">Not sure yet</option></select>
-      </div>
-      <div class="row">
-        <div class="field"><label for="lDate">Preferred day</label><input id="lDate" type="date"></div>
-        <div class="field"><label for="lTime">Time</label>
-          <select id="lTime"><option>Morning</option><option>Midday</option><option>Afternoon</option><option>Evening</option></select></div>
-      </div>
-      <div class="field"><label for="lMsg">Anything else?</label><textarea id="lMsg" rows="3" placeholder="Trade-in details, financing questions…"></textarea></div>
-      <button class="btn" type="submit">Request test drive</button>
-      <div id="formMsg" aria-live="polite"></div>
-    </form>
+    <ul class="ticks">
+      <li><strong>First-time buyers welcome</strong><span>No credit history yet? We’ll still help you apply.</span></li>
+      <li><strong>Rebuilding your credit</strong><span>We work with lenders who look at where you are now.</span></li>
+      <li><strong>Trade-ins count</strong><span>Your current car goes toward your deposit.</span></li>
+      <li><strong>Weekly or fortnightly payments</strong><span>Match repayments to when you get paid.</span></li>
+    </ul>
   </div>
 </section>
 
 <div class="mobile-bar" aria-label="Quick actions">
-  <a href="#inventory">Cars</a>
+  <a href="/cars">Our stock</a>
   <a href="tel:0225294271">Call 022 529 4271</a>
-  <a href="#visit" class="primary">Test drive</a>
+  <a href="/contact#book" class="primary">Test drive</a>
 </div>
 
 <footer>
@@ -262,7 +142,7 @@
         <p class="foot-name">MJ’s Auto Hub</p>
         <p class="foot-line"><a href="tel:0225294271">022 529 4271</a></p>
         <p class="foot-line"><a href="https://www.facebook.com/profile.php?id=61590608265366" target="_blank" rel="noopener">Message us on Facebook</a></p>
-        <p class="foot-line"><a href="/contact">Send us a message</a></p>
+        <p class="foot-line"><a href="/contact#message">Send us a message</a></p>
         <div class="socials">
           <a href="https://www.facebook.com/profile.php?id=61590608265366" target="_blank" rel="noopener" aria-label="MJ’s Auto Hub on Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.5V4.4c-.3 0-1.2-.1-2.2-.1-2.2 0-3.8 1.4-3.8 3.9v2.3H8v3h2.5V21z" fill="currentColor"/></svg></a>
         </div>
@@ -280,49 +160,16 @@
         </div>
       </div>
     </div>
+    <nav class="foot-nav" aria-label="Footer">
+      <a href="/cars">Our stock</a><a href="/finance">Finance</a><a href="/why">Why MJ’s</a><a href="/contact">Contact</a><a href="/contact#book">Book a test drive</a>
+    </nav>
     <div class="foot-base">
       <span><b style="color:var(--chalk);font-stretch:118%">MJ’S</b> <span style="color:var(--red-hi);font-stretch:118%">AUTO HUB</span> · Quality used cars</span>
       <span>© 2026 MJ’s Auto Hub · Avondale, Auckland</span>
     </div>
   </div>
 </footer>
-
-<dialog id="carModal" aria-labelledby="mTitle">
-  <button class="close" type="button" data-close aria-label="Close">×</button>
-  <div class="m-grid">
-    <div class="m-media">
-      <div class="m-stage" id="mStage"></div>
-      <div class="thumbs" id="mThumbs" role="group" aria-label="Photos" hidden></div>
-    </div>
-    <div class="m-body">
-      <div>
-        <p class="eyebrow" id="mEyebrow" style="margin-bottom:6px"></p>
-        <h3 id="mTitle"></h3>
-      </div>
-      <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap">
-        <span class="price" id="mPrice" style="font-size:32px"></span>
-        <span class="monthly" id="mMonthly"></span>
-      </div>
-      <table class="m-table"><tbody id="mSpecs"></tbody></table>
-      <p id="mNote" style="margin:0;color:#cfcac7"></p>
-      <div class="cta">
-        <button class="btn" type="button" id="mBook">Book test drive</button>
-        <button class="btn ghost" type="button" id="mSave">Save</button>
-        <button class="btn ghost" type="button" id="mShare">Share</button>
-        <a class="btn ghost" id="mAsk" href="/contact">Ask a question</a>
-      </div>
-      <p class="fine" style="margin:0">Questions about this car? Call or text <strong style="color:var(--chalk)">022 529 4271</strong> and quote stock #<span id="mStock"></span>.</p>
-    </div>
-  </div>
-</dialog>
-
-<dialog id="savedModal" aria-labelledby="sTitle">
-  <button class="close" type="button" data-close aria-label="Close">×</button>
-  <div class="m-body">
-    <h3 id="sTitle">Saved cars</h3>
-    <div class="drawer-list" id="savedList"></div>
-  </div>
-</dialog>
-<script src="/app.js"></script>
+<script src="/common.js"></script>
+<script src="/home.js"></script>
 </body>
 </html>

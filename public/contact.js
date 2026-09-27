@@ -1,6 +1,4 @@
-const $ = id => document.getElementById(id);
-const fmt = n => "$" + Math.round(n).toLocaleString("en-NZ");
-const esc = t => String(t).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+// Contact page: open-now status, test-drive booking, message form. Helpers come from common.js.
 
 // Current day and minutes-past-midnight in Auckland, whatever the visitor's own time zone.
 function aucklandNow(){
@@ -32,26 +30,24 @@ function showHours(hours){
   $("todayHours").textContent = `Today: ${today[1]}.`;
 }
 
+let CARS = [];
 async function init(){
+  const params = new URLSearchParams(location.search);
+  // /contact?topic=Finance picks the topic
+  const topic = params.get("topic");
+  if(topic && [...$("cTopic").options].some(o=>o.text===topic)) $("cTopic").value = topic;
   try {
-    const [site, cars] = await Promise.all([
-      fetch("/api/site").then(r=>r.json()),
-      fetch("/api/cars").then(r=>r.json())
-    ]);
+    const [site, cars] = await Promise.all([getSite(), getCars()]);
+    CARS = cars;
     if(Array.isArray(site.hours)) showHours(site.hours);
-    $("cCar").innerHTML += cars.map(c=>`<option value="${esc(c.id)}">${esc(`${c.year} ${c.make} ${c.model}`)} · ${fmt(c.price)}</option>`).join("");
-    // /contact?car=MJ1041 preselects a car
-    const pre = new URLSearchParams(location.search).get("car");
-    if(pre && cars.some(c=>c.id===pre)) $("cCar").value = pre;
+    const options = cars.map(c=>`<option value="${esc(c.id)}">${esc(`${c.year} ${c.make} ${c.model}`)} · ${fmt(c.price)}</option>`).join("");
+    $("cCar").innerHTML += options;
+    $("lCar").innerHTML += options;
+    // /contact?car=MJ1041 preselects that car in both forms
+    const pre = params.get("car");
+    if(pre && cars.some(c=>c.id===pre)){ $("cCar").value = pre; $("lCar").value = pre; }
   } catch(e){ /* page still works without hours or the car list */ }
 }
-
-// Copy phone number
-$("copyPhone").addEventListener("click", ()=>{
-  const done = ()=>{ $("copyPhone").textContent = "Copied"; setTimeout(()=>$("copyPhone").textContent="Copy number", 1500); };
-  const select = ()=>{ const r=document.createRange(); r.selectNodeContents($("phoneTxt")); const s=getSelection(); s.removeAllRanges(); s.addRange(r); };
-  try { navigator.clipboard.writeText("022 529 4271").then(done, select); } catch(e){ select(); }
-});
 
 // Contact form
 const method = () => document.querySelector("input[name=method]:checked").value;
@@ -112,6 +108,47 @@ $("contactForm").addEventListener("submit", async e=>{
     $("contactMsg").innerHTML = `<div class="confirm" role="alert" style="border-color:var(--red-hi);background:rgba(211,48,47,.08)"><strong>Your message didn’t send.</strong> ${esc(err.message)}. Try again, or call or text 022 529 4271.</div>`;
   } finally {
     btn.disabled = false; btn.textContent = "Send message";
+  }
+});
+
+// Book a test drive
+try { $("lDate").min = new Date().toISOString().slice(0,10); } catch(e){}
+function checkLead(id){
+  const el = $(id), v = el.value.trim();
+  const ok = id==="lPhone" ? v.replace(/\D/g,"").length >= 7 : v.length > 0;
+  el.setAttribute("aria-invalid", !ok); $(id+"Err").hidden = ok; return ok;
+}
+["lName","lPhone"].forEach(id=>{
+  $(id).addEventListener("blur", ()=>{ if($(id).value.trim()) checkLead(id); });
+  $(id).addEventListener("input", ()=>{ if($(id).getAttribute("aria-invalid")==="true") checkLead(id); });
+});
+$("formMsg").addEventListener("click", e=>{ const a = e.target.closest("a[data-field]"); if(a){ e.preventDefault(); $(a.dataset.field).focus(); } });
+$("leadForm").addEventListener("submit", async e=>{
+  e.preventDefault();
+  const okName = checkLead("lName"), okPhone = checkLead("lPhone");
+  const name = $("lName").value.trim();
+  if(!okName || !okPhone){
+    $("formMsg").innerHTML = `<div class="confirm" role="alert" tabindex="-1" id="errSummary" style="border-color:var(--red-hi);background:rgba(211,48,47,.08)"><strong>Check these before sending:</strong><ul style="margin:6px 0 0;padding-left:18px">${!okName ? '<li><a href="#lName" data-field="lName">Enter your name</a></li>' : ""}${!okPhone ? '<li><a href="#lPhone" data-field="lPhone">Enter a phone number</a></li>' : ""}</ul></div>`;
+    $("errSummary").focus(); return;
+  }
+  const car = CARS.find(c=>c.id===$("lCar").value);
+  const day = $("lDate").value ? new Date($("lDate").value + "T12:00").toLocaleDateString("en-NZ", {weekday:"long", month:"short", day:"numeric"}) : "a day that suits you";
+  const btn = e.target.querySelector("button[type=submit]");
+  btn.disabled = true; btn.textContent = "Sending…";
+  try {
+    const res = await fetch("/api/leads", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ name, phone:$("lPhone").value.trim(), carId:$("lCar").value, date:$("lDate").value, time:$("lTime").value, message:$("lMsg").value.trim() })
+    });
+    const data = await res.json().catch(()=>({}));
+    if(!res.ok) throw new Error(data.error || "Something went wrong");
+    $("formMsg").innerHTML = `<div class="confirm" role="status"><strong>Thanks, ${esc(name.split(" ")[0])}. Your request has been sent.</strong> ${car ? esc(`${car.year} ${car.make} ${car.model}`) : "A test drive"} on ${esc(day)}, ${esc($("lTime").value.toLowerCase())}. We’ll call you on ${esc($("lPhone").value.trim())} to confirm.</div>`;
+    e.target.reset();
+  } catch(err){
+    $("formMsg").innerHTML = `<div class="confirm" role="alert" style="border-color:var(--red-hi);background:rgba(211,48,47,.08)"><strong>Your request didn’t go through.</strong> ${esc(err.message)}. Try again, or call or text 022 529 4271.</div>`;
+  } finally {
+    btn.disabled = false; btn.textContent = "Request test drive";
   }
 });
 
