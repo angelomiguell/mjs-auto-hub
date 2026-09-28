@@ -1,7 +1,11 @@
 node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
 data/leads.json
-.env
 data/messages.json
+data/views.json
+.env
+.env*.local
 .vercel
 .DS_Store
-data/views.json

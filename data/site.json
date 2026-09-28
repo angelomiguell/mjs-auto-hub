@@ -4,12 +4,12 @@
   "location": "2 Charann Place, Avondale, Auckland",
   "facebook": "https://www.facebook.com/profile.php?id=61590608265366",
   "hours": [
-    ["Monday", "9.00am – 5.00pm"],
-    ["Tuesday", "9.00am – 5.00pm"],
-    ["Wednesday", "9.00am – 5.00pm"],
-    ["Thursday", "9.00am – 5.00pm"],
-    ["Friday", "9.00am – 5.00pm"],
-    ["Saturday", "9.00am – 5.00pm"],
-    ["Sunday", "9.00am – 5.00pm"]
+    ["Monday", "9.00am to 5.00pm"],
+    ["Tuesday", "9.00am to 5.00pm"],
+    ["Wednesday", "9.00am to 5.00pm"],
+    ["Thursday", "9.00am to 5.00pm"],
+    ["Friday", "9.00am to 5.00pm"],
+    ["Saturday", "9.00am to 5.00pm"],
+    ["Sunday", "9.00am to 5.00pm"]
   ]
 }
