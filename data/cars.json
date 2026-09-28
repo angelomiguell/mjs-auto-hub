@@ -28,7 +28,11 @@
       "/cars/mujrfmzu-b59b6a09.jpg"
     ],
     "hidden": false,
-    "status": "available"
+    "status": "available",
+    "plate": "QGG881",
+    "safetyStars": 1,
+    "economyStars": 2.5,
+    "co2Stars": 2
   },
   {
     "id": "MJ1038",

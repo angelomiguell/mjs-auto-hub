@@ -91,6 +91,8 @@
 @media (max-width:700px){.grid-3,.grid-2{grid-template-columns:1fr 1fr}}
 @media (max-width:460px){.grid-3,.grid-2{grid-template-columns:1fr}}
 .hint{margin:0;color:var(--muted);font-size:13px}
+.rc-link{justify-content:flex-end}
+.rc-link .btn{min-height:48px}
 .field input[type=color]{padding:4px;height:48px;cursor:pointer}
 .prefix{display:flex;align-items:stretch}
 .prefix span{display:grid;place-items:center;padding:0 12px;background:var(--panel-2);border:1px solid var(--line);color:var(--muted);font-size:15px}

@@ -66,6 +66,15 @@ export function adminOnly<A extends unknown[]>(fn: (req: Request, ...rest: A) =>
 const BODIES = ["Hatchback", "Sedan", "Station Wagon", "SUV", "Ute", "People Mover", "Coupe"];
 const ORIGINS = ["NZ New", "Import"];
 
+// Star ratings from Rightcar: blank means not rated. Safety is whole stars 1 to 5; the others 0.5 to 6 in halves.
+function stars(v: unknown, name: string, max: number, halves: boolean) {
+  if (v === "" || v == null) return undefined;
+  const n = Number(v);
+  const ok = Number.isFinite(n) && n > 0 && n <= max && (halves ? Number.isInteger(n * 2) : Number.isInteger(n));
+  if (!ok) throw new InputError(`Check the ${name} rating`);
+  return n;
+}
+
 // Record when a car is marked sold (used for "sold this month" and "days to sell"); clear it if it goes back on sale.
 export function setSoldDate(car: Car, before: Partial<Car> = {}) {
   if (car.status === "sold") car.soldAt = before.status === "sold" && before.soldAt ? before.soldAt : new Date().toISOString();
@@ -97,10 +106,26 @@ export function carFromInput(b: Record<string, unknown>, existing: Partial<Car> 
     hidden: !!b.hidden,
     featured: !!b.featured,
     status: b.status === "sold" ? "sold" : "available",
+    plate: clean(b.plate, 10).toUpperCase().replace(/[^A-Z0-9]/g, ""),
+    safetyStars: stars(b.safetyStars, "safety", 5, false),
+    economyStars: stars(b.economyStars, "energy economy", 6, true),
+    co2Stars: stars(b.co2Stars, "carbon emissions", 6, true),
+    ratingSystem: text(b.ratingSystem, 40),
+    energyUse: text(b.energyUse, 20),
+    fuelCost: b.fuelCost === "" || b.fuelCost == null ? undefined : int(b.fuelCost, "yearly fuel cost", 0, 50_000),
+    co2Grams: b.co2Grams === "" || b.co2Grams == null ? undefined : int(b.co2Grams, "carbon emissions (grams per km)", 0, 1000),
   };
+  delete (car as { airStars?: number }).airStars;
+  // "Last checked" date: updated whenever any Rightcar figure changes
+  const RC = ["plate", "safetyStars", "economyStars", "co2Stars", "ratingSystem", "energyUse", "fuelCost", "co2Grams"] as const;
+  const blank = (v: unknown) => v === undefined || v === "";
+  if (RC.slice(1).every(k => blank(car[k]))) delete car.ratingsCheckedAt;
+  else if (RC.some(k => (blank(car[k]) ? "" : String(car[k])) !== (blank(existing[k]) ? "" : String(existing[k])))) car.ratingsCheckedAt = new Date().toISOString();
   setSoldDate(car, existing);
   if (!car.make) throw new InputError("Enter the make, like Toyota");
   if (!car.model) throw new InputError("Enter the model, like Corolla");
+  if (car.plate && !/^[A-Z0-9]{1,6}$/.test(car.plate)) throw new InputError("Check the number plate: up to 6 letters and numbers");
+  for (const k of RC) if (car[k] === undefined || car[k] === "") delete car[k];
   if (!car.tag) delete car.tag;
   if (!car.featured) delete car.featured;
   return car;

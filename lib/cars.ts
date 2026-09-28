@@ -26,6 +26,16 @@ export type Car = {
   soldAt?: string;
   listedAt?: string;
   added?: number;
+  plate?: string;
+  // Rightcar ratings, copied from rightcar.govt.nz: safety out of 5, the others out of 6 (halves allowed)
+  safetyStars?: number;
+  economyStars?: number;
+  co2Stars?: number;
+  ratingSystem?: string;
+  energyUse?: string;       // as Rightcar shows it, e.g. "8.4 L/100km" or "15.2 kWh/100km"
+  fuelCost?: number;        // Rightcar's yearly running cost estimate, NZD
+  co2Grams?: number;        // grams of CO2 per km
+  ratingsCheckedAt?: string; // set automatically when the ratings are changed in admin
 };
 
 // Body styles, in the order shown on the site. "value" is what's stored on each car.
@@ -63,12 +73,16 @@ export const carUrl = (c: Car) => `/car/${encodeURIComponent(c.id)}-${carSlug(c)
 export const photoAlt = (c: Car, i?: number, total?: number) =>
   `${c.colorName ? c.colorName + " " : ""}${c.year} ${c.make} ${c.model}` + (i != null && total ? `, photo ${i + 1} of ${total}` : "");
 
+// The car's report on the government's Rightcar site
+export const rightcarUrl = (plate: string) => `https://rightcar.govt.nz/detail?plate=${encodeURIComponent(plate.toLowerCase())}`;
+export const hasRatings = (c: Car) => [c.safetyStars, c.economyStars, c.co2Stars].some(n => typeof n === "number");
+
 // In stock first by newest arrival; "added" counts down as cars are listed.
 export const byNewest = (a: Car, b: Car) => (a.added ?? 0) - (b.added ?? 0);
 
 // Free-text search used by the home page search and the stock page, so both agree.
 export const matchesText = (c: Car, q: string) =>
-  !q || `${c.year} ${c.make} ${c.model} ${c.trim || ""} ${c.id} ${c.colorName || ""} ${bodyLabel(c.body)} ${c.engine || ""} ${c.tag || ""} ${c.origin || ""}`
+  !q || `${c.year} ${c.make} ${c.model} ${c.trim || ""} ${c.id} ${c.colorName || ""} ${bodyLabel(c.body)} ${c.engine || ""} ${c.tag || ""} ${c.origin || ""} ${c.plate || ""}`
     .toLowerCase().includes(q.trim().toLowerCase());
 
 export const PRICE_OPTIONS = [10000, 15000, 20000, 30000, 40000];

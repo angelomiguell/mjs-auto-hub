@@ -1,10 +1,13 @@
 "use client";
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
-import { CaretLeft, CaretRight, X } from "@phosphor-icons/react/ssr";
+import { ArrowSquareOut, CaretLeft, CaretRight, X } from "@phosphor-icons/react/ssr";
 import { api } from "./api";
-import { BODY_TYPES, isSold, type Car } from "@/lib/cars";
+import { BODY_TYPES, isSold, rightcarUrl, type Car } from "@/lib/cars";
 
-const FIELDS = ["year", "make", "model", "trim", "body", "origin", "price", "km", "owners", "note", "tag", "engine", "trans", "drive", "econ", "colorName", "color"] as const;
+const SAFETY = [1, 2, 3, 4, 5];
+const SIX = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6];
+
+const FIELDS = ["year", "make", "model", "trim", "body", "origin", "price", "km", "owners", "note", "tag", "engine", "trans", "drive", "econ", "colorName", "color", "plate", "safetyStars", "economyStars", "co2Stars", "ratingSystem", "energyUse", "fuelCost", "co2Grams"] as const;
 type Field = (typeof FIELDS)[number];
 type Values = Record<Field, string>;
 const REQUIRED: Partial<Record<Field, string>> = { year: "Enter the year, like 2017", make: "Enter the make, like Toyota", model: "Enter the model, like Corolla", price: "Enter the price", km: "Enter the kms" };
@@ -151,6 +154,16 @@ export default function CarEditor({ car, onClose, onSaved, onDeleted }: Props) {
     </div>
   );
 
+  const starSelect = (f: Field, label: string, opts: number[], max: number) => (
+    <div className="field">
+      <label htmlFor={`f-${f}`}>{label}</label>
+      <select id={`f-${f}`} value={v[f]} onChange={e => set(f, e.target.value)}>
+        <option value="">Not rated</option>
+        {opts.map(n => <option key={n} value={n}>{n} of {max} stars</option>)}
+      </select>
+    </div>
+  );
+
   return (
     <dialog id="editor" ref={dialog} aria-labelledby="edTitle" onCancel={e => { e.preventDefault(); close(); }}>
       <form id="carForm" noValidate onSubmit={save}>
@@ -260,6 +273,36 @@ export default function CarEditor({ car, onClose, onSaved, onDeleted }: Props) {
                 <label><input type="checkbox" checked={featured} onChange={e => { setFeatured(e.target.checked); touch(); }} /> Highlight on the home page</label>
                 <p className="hint">Up to 6 highlighted cars show on the home page. If none are ticked, the newest arrivals show instead.</p>
               </div>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Plate and Rightcar ratings</legend>
+            <p className="hint">The plate shows on the car’s page with a link to its Rightcar report. Look the car up on Rightcar, then copy its ratings and figures here. Leave anything Rightcar doesn’t show blank or on “Not rated”. The “last checked” date updates by itself when you change these.</p>
+            <div className="grid-3">
+              <div className="field">
+                <label htmlFor="f-plate">Number plate <span className="opt">optional</span></label>
+                <input id="f-plate" maxLength={6} autoCapitalize="characters" placeholder="ABC123" value={v.plate} aria-invalid={invalid.plate || undefined}
+                  onChange={e => set("plate", e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} />
+              </div>
+              <div className="field rc-link">
+                {v.plate
+                  ? <a className="btn ghost" href={rightcarUrl(v.plate)} target="_blank" rel="noopener">Look up on Rightcar <ArrowSquareOut weight="bold" aria-hidden /></a>
+                  : <p className="hint">Enter the plate to look it up on Rightcar.</p>}
+              </div>
+              {input("ratingSystem", "Safety rating system", { placeholder: "2025 VSRR", maxLength: 40 })}
+              {starSelect("economyStars", "Energy economy", SIX, 6)}
+              {input("energyUse", "Energy use", { placeholder: "8.4 L/100km", maxLength: 20 })}
+              <div className="field">
+                <label htmlFor="f-fuelCost">Annual fuel cost</label>
+                <div className="prefix"><span>$</span><input id="f-fuelCost" inputMode="numeric" placeholder="3290" value={v.fuelCost} aria-invalid={invalid.fuelCost || undefined} onChange={e => set("fuelCost", e.target.value)} onBlur={() => digitsOnBlur("fuelCost")} /></div>
+              </div>
+              {starSelect("co2Stars", "Carbon emissions", SIX, 6)}
+              <div className="field">
+                <label htmlFor="f-co2Grams">CO2 per km</label>
+                <div className="prefix suffix"><input id="f-co2Grams" inputMode="numeric" placeholder="195" value={v.co2Grams} onChange={e => set("co2Grams", e.target.value)} onBlur={() => digitsOnBlur("co2Grams")} /><span>g/km</span></div>
+              </div>
+              {starSelect("safetyStars", "Safety rating", SAFETY, 5)}
             </div>
           </fieldset>
 

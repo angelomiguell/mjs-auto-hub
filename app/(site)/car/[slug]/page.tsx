@@ -8,6 +8,7 @@ import CarGallery from "@/components/CarGallery";
 import CarTools from "@/components/CarTools";
 import FinanceCalc from "@/components/FinanceCalc";
 import MobileBar from "@/components/MobileBar";
+import Ratings from "@/components/Ratings";
 import ViewCounter from "@/components/ViewCounter";
 import { bodyLabel, carName, carUrl, fmt, isSold, kms, monthly, photoAlt, photosOf, weekly, type Car } from "@/lib/cars";
 import { publicCars } from "@/lib/store";
@@ -63,7 +64,7 @@ export default async function CarPage({ params }: Props) {
   const photo = pics[0] ? (pics[0].startsWith("http") ? pics[0] : siteUrl() + pics[0]) : undefined;
   const specs = ([
     ["Engine", car.engine], ["Body", bodyLabel(car.body)], ["Odometer", kms(car.km)], ["Colour", car.colorName],
-    ["Transmission", car.trans], ["Drivetrain", car.drive], ["Fuel economy", car.econ], ["Origin", car.origin], ["Previous owners", car.owners],
+    ["Transmission", car.trans], ["Drivetrain", car.drive], ["Fuel economy", car.econ], ["Origin", car.origin], ["Previous owners", car.owners], ["Plate", car.plate],
   ] as [string, string | number | undefined][]).filter(([, v]) => v !== "" && v != null);
   // Similar cars still for sale: same body style first, then closest in price
   const similar = cars.filter(c => c.id !== car.id && !isSold(c))
@@ -154,6 +155,8 @@ export default async function CarPage({ params }: Props) {
           <a className="cp-call" href={SITE.tel}><Phone weight="fill" aria-hidden /><span>Call or text <strong>{SITE.phone}</strong></span></a>
         </aside>
       </div>
+
+      <Ratings car={car} />
 
       {!sold && (
         <section className="cp-section band-box" id="finance" aria-labelledby="finTitle">

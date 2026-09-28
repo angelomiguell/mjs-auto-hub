@@ -451,6 +451,37 @@ dialog::backdrop{background:rgba(0,0,0,.7);opacity:1;transition:opacity .2s ease
 .panel-form .fine{margin:0}
 .car-sold .gallery img,.car-sold .g-drawing .art{filter:grayscale(1)}
 
+/* Rightcar ratings */
+.ratings{margin-top:56px;background:var(--panel);border:1px solid var(--line);padding:clamp(20px,3.5vw,32px);display:grid;gap:22px}
+.ratings h2{font-size:clamp(24px,3vw,30px);font-stretch:110%}
+.rc-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column}
+.rc-col{display:flex;flex-direction:column;gap:10px;padding:0 32px;min-width:0}
+.rc-col:first-child{padding-left:0}
+.rc-col:last-child{padding-right:0}
+.rc-col+.rc-col{border-left:1px solid var(--line)}
+.rc-head summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;min-height:32px}
+.rc-head summary::-webkit-details-marker{display:none}
+.rc-head h3{margin:0;font-size:18px;font-weight:600;font-stretch:104%}
+.rc-head summary svg{width:20px;height:20px;flex:none;color:var(--muted);transition:color .15s ease}
+.rc-head[open] summary svg{color:var(--red-hi)}
+@media (hover:hover){.rc-head summary:hover svg{color:var(--chalk)}}
+.rc-head p{margin:8px 0 4px;color:var(--body);font-size:14px;line-height:1.5}
+.stars{display:inline-flex;gap:3px;color:var(--red-hi)}
+.stars svg{width:24px;height:24px}
+.stars .off{color:var(--line-strong)}
+.rc-score{margin:0;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.rc-lines{margin:4px 0 0;display:grid;gap:4px;color:var(--muted);font-size:16px;font-variant-numeric:tabular-nums}
+.rc-note{margin:6px 0 0;max-width:40ch;color:var(--dim);font-size:13px;line-height:1.5}
+.rc-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 24px;padding-top:18px;border-top:1px solid var(--line)}
+.rc-foot p{margin:0;color:var(--muted);font-size:14px;line-height:1.6}
+.rc-ref{color:var(--dim);font-variant-numeric:tabular-nums}
+@media (max-width:640px){
+  .rc-cols{grid-auto-flow:row;grid-template-columns:1fr}
+  .rc-col{padding:18px 0}
+  .rc-col:first-child{padding-top:0}
+  .rc-col+.rc-col{border-left:0;border-top:1px solid var(--line)}
+}
+
 /* Gallery */
 .gallery{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:8px}
 .gallery.single{grid-template-columns:1fr}
