@@ -7,6 +7,8 @@
 import fs from "fs/promises";
 import path from "path";
 import crypto from "crypto";
+import http from "http";
+import https from "https";
 import { cache } from "react";
 import type { Car } from "./cars";
 import seedCars from "@/data/cars.json";
@@ -46,13 +48,34 @@ function needsDatabase() {
 }
 
 // ---------- Redis (Upstash REST API: send a command as a JSON array) ----------
-async function redis(...command: (string | number)[]) {
-  const res = await fetch(REDIS_URL, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${REDIS_TOKEN}`, "Content-Type": "application/json" },
-    body: JSON.stringify(command),
-    cache: "no-store",
+// Sent with Node's own http client rather than fetch(): Next.js caches and de-duplicates fetch() calls
+// while building pages, which would hand back stale or empty data. Whole pages are cached instead.
+function post(url: string, body: unknown): Promise<{ ok: boolean; status: number; json: () => Promise<any> }> {
+  const u = new URL(url);
+  const payload = JSON.stringify(body);
+  const lib = u.protocol === "http:" ? http : https;
+  return new Promise((resolve, reject) => {
+    const req = lib.request(u, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${REDIS_TOKEN}`, "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) },
+      timeout: 10_000,
+    }, res => {
+      let text = "";
+      res.setEncoding("utf8");
+      res.on("data", chunk => { text += chunk; });
+      res.on("end", () => {
+        const status = res.statusCode || 0;
+        resolve({ ok: status >= 200 && status < 300, status, json: async () => JSON.parse(text) });
+      });
+    });
+    req.on("timeout", () => req.destroy(new Error("Redis request timed out")));
+    req.on("error", reject);
+    req.end(payload);
   });
+}
+
+async function redis(...command: (string | number)[]) {
+  const res = await post(REDIS_URL, command);
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data.error) throw new Error(`Redis ${command[0]} failed: ${data.error || res.status}`);
   return data.result;
@@ -61,12 +84,7 @@ async function redis(...command: (string | number)[]) {
 // Several commands in one request (Upstash /pipeline endpoint)
 async function redisPipeline(commands: (string | number)[][]) {
   if (!commands.length) return [];
-  const res = await fetch(REDIS_URL.replace(/\/$/, "") + "/pipeline", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${REDIS_TOKEN}`, "Content-Type": "application/json" },
-    body: JSON.stringify(commands),
-    cache: "no-store",
-  });
+  const res = await post(REDIS_URL.replace(/\/$/, "") + "/pipeline", commands);
   const data = await res.json().catch(() => null);
   if (!res.ok || !Array.isArray(data)) throw new Error(`Redis pipeline failed: ${res.status}`);
   return data.map((r: { error?: string; result: unknown }) => {
